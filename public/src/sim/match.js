@@ -18,7 +18,7 @@ export function createMatch(opts) {
   opts.players.forEach((p, i) => {
     const spec = CARS[p.car], s = L.spawns[order[i % order.length]], brain = p.human ? null : makeBrain(bot++);
     const c = { id: 'c' + i, car: p.car, spec, human: !!p.human, name: p.name || (brain ? brain.who.name : 'You'), color: p.color ?? i, b: makeBody(spec, s.x, s.z, s.h), hp: 100, tokens: 0, charge: .35, active: null, dead: false, brain,
-      lastHitBy: null, lastHitT: -99, repairs: 0, repairing: false, blind: 0, nextDrop: 0, hooked: null, wrecks: 0, dealt: 0, zones: { front: 0, rear: 0, left: 0, right: 0 }, boostHeld: false, powerHeld: false, place: 0, wallT: -9, crit: false, last: 0, wheels: [55, 55, 55, 55], lost: 0 };
+      lastHitBy: null, lastHitT: -99, repairs: 0, repairing: false, blind: 0, nextDrop: 0, hooked: null, wrecks: 0, dealt: 0, zones: { front: 0, rear: 0, left: 0, right: 0 }, boostHeld: false, powerHeld: false, place: 0, wallT: -9, crit: false, last: 0, wheels: [55, 55, 55, 55], lost: 0, broken: {} };
     m.cars.push(c); m.byId[c.id] = c;
   });
   L.parked.forEach((p, i) => { const c = { id: 'p' + i, parked: true, spec: PARKED, v: p.v, b: makeBody(PARKED, p.x, p.z, p.h), hp: 60, dead: false, zones: { front: 0, rear: 0, left: 0, right: 0 } }; c.rest = true; m.parked.push(c); m.byId[c.id] = c; });
@@ -35,7 +35,8 @@ const emit = (m, type, d) => m.events.push({ type, t: m.t, ...d });
 const zoneOf = (c, l) => { const a = l[0] / c.spec.hl, b = l[1] / c.spec.hw; return Math.abs(a) >= Math.abs(b) * .96 ? (a > 0 ? 'front' : 'rear') : b > 0 ? 'right' : 'left'; };
 const ZONE = { front: .5, rear: 1, left: 1.3, right: 1.3 };
 
-export function damage(m, c, amount, by, zone, l, dir, cause) {
+/** look: how hard the crash was for the eyes, when that is more than what it costs. */
+export function damage(m, c, amount, by, zone, l, dir, cause, look = 0) {
   if (c.dead || amount <= 0) return;
   if (c.active === 'hook') amount *= 1.5;
   if (c.active === 'shield' && cause !== 'father') { if (by && by !== c && !by.parked) { emit(m, 'bounce', { id: c.id, by: by.id, x: c.b.x, z: c.b.z }); damage(m, by, amount * .9, c, 'front', [by.spec.hl, 0], [-Math.cos(by.b.h), -Math.sin(by.b.h)], 'father'); } return; }
@@ -47,8 +48,13 @@ export function damage(m, c, amount, by, zone, l, dir, cause) {
   if (l && c.wheels && amount > 1.5) { // wheels near the hit bend, then leave. Two always stay, so the car can limp on.
     [[1, -1], [1, 1], [-1, -1], [-1, 1]].forEach(([a, b], i) => { const d = hyp(l[0] - a * c.spec.hl * .62, l[1] - b * c.spec.hw); if (d > 1.5 || c.wheels[i] <= 0) return; c.wheels[i] -= amount * (1.5 - d) * 1.1; if (c.wheels[i] <= 0) { if (c.lost >= 2) c.wheels[i] = 6; else { c.wheels[i] = 0; c.lost++; emit(m, 'wheel', { id: c.id, i, dir }); } } });
   }
+  if (c.broken) { // hard hits break what sits behind the panel, and that changes how the car drives
+    const Z = c.zones, snap = k => { if (!c.broken[k]) { c.broken[k] = 1; emit(m, 'broke', { id: c.id, part: k }); } };
+    if (zone === 'front' && Z.front > 34) snap('radiator'); if (zone === 'rear' && Z.rear > 16) snap('exhaust'); if (zone === 'rear' && Z.rear > 36) snap('gearbox');
+    if (!c.broken.steering && zone && Math.min(c.wheels[0], c.wheels[1]) < 24) { snap('steering'); c.broken.steering = c.wheels[0] < c.wheels[1] ? -1 : 1; }
+  }
   if (by && by !== c && !by.parked && !c.parked) by.dealt += taken;
-  emit(m, 'damage', { id: c.id, by: by ? by.id : null, amount, zone, l, dir, cause });
+  emit(m, 'damage', { id: c.id, by: by ? by.id : null, amount, zone, l, dir, cause, look: Math.max(amount, look) });
   if (c.parked) { if (c.hp <= 0) wreck(m, c, by); return; }
   if (c.crit) { if (c.last <= 0) wreck(m, c, by); }
   else if (c.hp <= 0) { c.crit = true; c.hp = 0; c.last = RULES.lastLegs; emit(m, 'lastLegs', { id: c.id, by: by ? by.id : null }); }
@@ -141,9 +147,9 @@ c.blind = Math.max(0, c.blind - DT); for (const k of m.clouds) if (k.by !== c.id
     } else c.b.tractionMul = .45;
     c.throttle = inp.throttle; c.hand = inp.hand; c.steerIn = inp.steer;
     // A battered car is slower and pulls towards its missing wheel, but it always drives.
-    const hurt = (1 - Math.min(.16, c.zones.front * .0016)) * (1 - c.lost * .07) * (c.crit ? .9 : 1), pull = ((c.wheels[1] <= 0) - (c.wheels[0] <= 0)) * .16 + ((c.wheels[3] <= 0) - (c.wheels[2] <= 0)) * .07; if (!c.dead) c.b.tractionMul = 1 - c.lost * .1;
+    const hurt = (1 - Math.min(.16, c.zones.front * .0016)) * (1 - c.lost * .07) * (c.crit ? .9 : 1) * (c.broken.radiator ? .9 : 1), pull = (c.broken.steering || 0) * .1 + ((c.wheels[1] <= 0) - (c.wheels[0] <= 0)) * .16 + ((c.wheels[3] <= 0) - (c.wheels[2] <= 0)) * .07; if (!c.dead) c.b.tractionMul = 1 - c.lost * .1;
     if (pull && speed(c.b) > 2) inp = { ...inp, steer: clamp(inp.steer + pull, -1, 1) };
-    const land = drive(c.b, inp, DT, (c.hookedBy ? .3 : c.blind > 0 ? .55 : 1) * hurt, hurt, W); if (c.b.jump) { c.b.jump = false; emit(m, 'jump', { id: c.id }); } if (c.b.block > 5) emit(m, 'wall', { id: c.id, v: c.b.block * .7, x: c.b.x + Math.cos(c.b.h) * c.spec.hl, z: c.b.z + Math.sin(c.b.h) * c.spec.hl, nx: 0, nz: 0 });
+    const land = drive(c.b, inp, DT, (c.hookedBy ? .3 : c.blind > 0 ? .55 : 1) * (c.broken.gearbox ? .8 : 1) * hurt, hurt, W); if (c.b.jump) { c.b.jump = false; emit(m, 'jump', { id: c.id }); } if (c.b.block > 5) emit(m, 'wall', { id: c.id, v: c.b.block * .7, x: c.b.x + Math.cos(c.b.h) * c.spec.hl, z: c.b.z + Math.sin(c.b.h) * c.spec.hl, nx: 0, nz: 0 });
     if (land > 5) emit(m, 'land', { id: c.id, v: land });
   }
   for (const c of m.parked) if (!c.rest && !c.gone) { drive(c.b, { throttle: 0, steer: 0, hand: 1 }, DT, 1, 1, W); if (speed(c.b) < .15 && Math.abs(c.b.w) < .05 && c.b.y === 0 && !c.b.roof) { c.rest = true; c.b.vx = c.b.vz = c.b.w = 0; } }
@@ -176,7 +182,7 @@ c.blind = Math.max(0, c.blind - DT); for (const k of m.clouds) if (k.by !== c.id
     emit(m, 'wall', { id: c.id, v: h.v, x: h.x, z: h.z, nx: h.nx, nz: h.nz });
     // Your own clumsiness is cheap. Being thrown into a wall by somebody else is not.
     const by = c.hookedBy ? m.byId[c.hookedBy] : m.t - c.lastHitT < 1.6 ? m.byId[c.lastHitBy] : null, k = c.hookedBy ? 1.7 : by ? .8 : RULES.wall;
-    if (h.v > 5 && m.t - (c.wallT ?? -9) > .25) { c.wallT = m.t; damage(m, c, Math.pow(h.v - 4, 1.28) * RULES.dmg * k / c.spec.armor, by, zoneOf(c, l), l, [h.nx, h.nz], 'wall'); }
+    if (h.v > 5 && m.t - (c.wallT ?? -9) > .25) { c.wallT = m.t; const e = Math.pow(h.v - 4, 1.28) * RULES.dmg; damage(m, c, e * k / c.spec.armor, by, zoneOf(c, l), l, [h.nx, h.nz], 'wall', e * .85); }
   }
   for (const c of m.cars) {
     if (c.gone) continue; const co = Math.cos(c.b.h), si = Math.sin(c.b.h), v = speed(c.b);
@@ -186,6 +192,7 @@ c.blind = Math.max(0, c.blind - DT); for (const k of m.clouds) if (k.by !== c.id
       if (c.b.y < 1 && Math.abs(lx) < c.spec.hl + T.r * .8 && Math.abs(lz) < c.spec.hw + T.r * .8 && v > .8) {
         p.alive = false; const f = 1 - Math.min(.3, T.m / c.spec.mass); c.b.vx *= f; c.b.vz *= f; if (T.tokens && !c.dead) c.tokens += T.tokens;
         emit(m, 'prop', { id: c.id, i: m.props.indexOf(p), kind: p.t, x: p.x, z: p.z, vx: c.b.vx, vz: c.b.vz, tokens: c.dead ? 0 : T.tokens || 0 });
+        if (p.t === 'lamp' && v > 12) { const s = lx > 0 ? 1 : -1; damage(m, c, (v - 10) * .16 / c.spec.armor, null, lx > 0 ? 'front' : 'rear', [s * c.spec.hl, clamp(lz, -c.spec.hw * .8, c.spec.hw * .8)], [-s * co, -s * si], 'pole', (v - 8) * 1.1); }
       }
     }
     if (c.dead) continue;
@@ -207,7 +214,7 @@ function shop(m, s) {
     const c = m.byId[s.user];
     if (!on(c)) { c.repairing = false; s.user = null; s.ready = m.t + 4; emit(m, 'repairStop', { id: c.id }); return; }
     const d = RULES.repairHeal / RULES.repairTime * DT; c.hp = Math.min(100, c.hp + d); if (c.crit && c.hp > 12) c.crit = false; s.progress += DT / RULES.repairTime; for (const z in c.zones) c.zones[z] *= 1 - DT * .5;
-    if (s.progress >= 1 || c.hp >= 100) { c.repairing = false; s.user = null; s.ready = m.t + RULES.repairWait; c.wheels.fill(55); c.lost = 0; for (const z in c.zones) c.zones[z] = 0; emit(m, 'repairDone', { id: c.id }); }
+    if (s.progress >= 1 || c.hp >= 100) { c.repairing = false; s.user = null; s.ready = m.t + RULES.repairWait; c.wheels.fill(55); c.lost = 0; c.broken = {}; for (const z in c.zones) c.zones[z] = 0; emit(m, 'repairDone', { id: c.id }); }
     return;
   }
   if (s.ready > m.t) return;

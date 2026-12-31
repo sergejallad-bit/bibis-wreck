@@ -42,3 +42,9 @@ Gamepads work too.
 ## Credits
 
 Street plan and building outlines © OpenStreetMap contributors, available under the [Open Database License](https://opendatacommons.org/licenses/odbl/), via [Overture Maps Foundation](https://overturemaps.org). Building heights and facades are invented, the highway is simplified, and three small lanes (Shortcut A, Garage West, Garage East) do not exist in real life. Real places of worship appear only as scenery.
+
+## How damage works
+
+- `view/frame.js`: each car has a lattice of 275 nodes joined by beams. A crash pushes the true shape of the obstacle (wall, lamp post, other car) into it; beams bend for good and snap when overstretched. All panels are skinned to the lattice.
+- `view/carmodels.js`: `panels()` cuts each body into nose, tail, fenders and quarters and adds a core, radiator and battery behind them; `BREAK` lists when each part falls off.
+- `sim/match.js`: `c.broken` holds breakdowns (radiator, gearbox, steering, exhaust) and `step` applies what they do to the driving. Looks never feed back into the rules.

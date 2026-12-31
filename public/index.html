@@ -21,7 +21,7 @@
   <div id="feed"></div>
   <div id="call"></div>
   <div id="way" hidden><i>➤</i><span></span></div>
-  <div id="me"><div id="speed"><b>0</b><small>km/h</small></div><div class="life"><span id="myname"></span><div class="bar"><i id="hp"></i></div><small id="hint"></small></div></div>
+  <div id="me"><div id="speed"><b>0</b><small>km/h</small></div><div class="life"><span id="myname"></span><div class="bar"><i id="hp"></i></div><small id="hint"></small><div id="broken"></div></div></div>
   <div id="power"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44"/><circle id="ring" cx="50" cy="50" r="44" pathLength="100"/></svg><div id="pic"></div><p><kbd>Shift</kbd><b id="pname"></b></p><strong id="phint"></strong><small id="boost"><kbd>E</kbd> fill now, 3 tokens</small></div>
   <canvas id="map" width="440" height="440"></canvas>
 </div>
@@ -43,6 +43,7 @@
   <dt>Tokens</dt><dd>They are your repair money. They hide in corners, along walls and in the air behind ramps. Every rival you wreck pays 5.</dd>
   <dt>Repair</dt><dd>Park under a giant green wrench. The first repair costs 3 tokens, each one after costs 2 more. After 7 minutes the shops close.</dd>
   <dt>Superpower</dt><dd>Press <kbd>Shift</kbd> when the yellow ring is full. It fills by itself, or press <kbd>E</kbd> and pay 3 tokens.</dd>
+  <dt>Breakdowns</dt><dd>Hard hits break the radiator, gearbox or steering, and you will feel it. The screen lists what is broken. A repair fixes it all.</dd>
   <dt>Wrecked?</dt><dd>Not yet. At zero your car burns but still drives and hits harder for a few seconds. Reach a wrench, or take someone with you.</dd></dl>
   <div class="row"><button id="gotit">Drive</button></div></div></div>
 <div id="pause" class="sheet" hidden><div><h2>Coffee break</h2><p>The neighbours are discussing your driving.</p><div class="row"><button id="resume">Back to it</button><button id="quit" class="alt">Change car</button></div></div></div>
