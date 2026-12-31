@@ -1,26 +1,41 @@
 // The garage. Every number that makes a car feel different lives here.
 // hl/hw/ht: half length, half width, height (m). armor divides damage taken. nose multiplies damage dealt with the front.
 export const CARS = {
-  icecream: {
-    name: 'Sir Meltsalot', kind: 'Ice cream truck', mass: 3100, hl: 2.75, hw: 1.08, ht: 2.75, base: 3.2,
-    accel: 11.5, top: 23, brake: 19, grip: 12.5, steer: .56, armor: .91, nose: 1.0,
-    power: 'jingle', powerName: 'Irresistible Jingle', powerText: 'Every nearby driver suddenly wants a cone and drives to you, right through the sherbet you spill behind you.',
-    cooldown: 25, duration: 5, plus: 'Shrugs off hits', minus: 'Slower than its ice cream melts',
-    bars: { Speed: 2, Armour: 5, Agility: 2, Punch: 4 },
+  taxi: {
+    name: 'Service, Service!', kind: 'Old taxi', mass: 1550, hl: 2.35, hw: .89, ht: 1.45, base: 2.8,
+    accel: 16, top: 29.5, brake: 22, grip: 15, steer: .58, armor: 1.02, nose: 1.2,
+    power: 'horn', powerName: 'The Horn', powerText: 'One honk so loud that every car within 14 metres is thrown away from you. Walls do the rest.',
+    cooldown: 14, duration: .8, bars: { Speed: 3, Armour: 2, Agility: 4, Punch: 3 },
+  },
+  fancy: {
+    name: "Papa's Money", kind: 'Fancy car', mass: 1350, hl: 2.25, hw: .98, ht: 1.15, base: 2.65,
+    accel: 21, top: 36, brake: 27, grip: 18.5, steer: .58, armor: .72, nose: 1.2,
+    power: 'shield', powerName: 'Do You Know Who My Father Is?', powerText: 'For 5 seconds nobody dares to scratch you: every hit bounces back to the one who hit you.',
+    cooldown: 20, duration: 5, bars: { Speed: 5, Armour: 1, Agility: 5, Punch: 2 },
+  },
+  suv: {
+    name: '84 Easy Payments', kind: 'Small Chinese SUV', mass: 1500, hl: 2.1, hw: .92, ht: 1.66, base: 2.6,
+    accel: 16.5, top: 30, brake: 24, grip: 16.5, steer: .6, armor: 1.36, nose: 1.15,
+    power: 'assist', powerName: 'Driver Assist', powerText: 'For 6 seconds the car jumps out of the way of anything about to hit you, and your own hits are 40% stronger.',
+    cooldown: 17, duration: 6, bars: { Speed: 4, Armour: 3, Agility: 4, Punch: 3 },
+  },
+  bus: {
+    name: 'Line Four and a Half', kind: 'Tired old bus', mass: 3600, hl: 3.3, hw: 1.14, ht: 2.75, base: 3.9,
+    accel: 11.5, top: 23.5, brake: 18, grip: 12.5, steer: .6, armor: 1.3, nose: 1.0,
+    power: 'smoke', powerName: 'Black Exhaust', powerText: 'For 5 seconds you leave a wall of black smoke. Drivers inside it see nothing and their engines choke.',
+    cooldown: 18, duration: 5, bars: { Speed: 1, Armour: 5, Agility: 1, Punch: 4 },
   },
   tow: {
     name: 'The Repossessor', kind: 'Tow truck', mass: 2500, hl: 2.85, hw: 1.04, ht: 2.15, base: 3.4,
-    accel: 14, top: 27.5, brake: 21, grip: 13.5, steer: .56, armor: 1.42, nose: 1.13,
-    power: 'hook', powerName: 'Express Towing', powerText: 'Hooks the nearest car and drags it behind you. Swing it into a wall for extra damage.',
-    cooldown: 18, duration: 5, plus: 'Hits hardest with its nose', minus: 'Takes 50% more damage while towing',
-    bars: { Speed: 3, Armour: 3, Agility: 3, Punch: 5 },
+    accel: 14, top: 27.5, brake: 21, grip: 13.5, steer: .56, armor: 1.75, nose: 1.13,
+    power: 'hook', powerName: 'Express Towing', powerText: 'Hooks the nearest car and drags it behind you for 5 seconds. Swing it into a wall for extra damage.',
+    cooldown: 18, duration: 5, bars: { Speed: 3, Armour: 5, Agility: 3, Punch: 5 },
   },
-  school: {
-    name: 'Learner Fatality', kind: 'Driving school car', mass: 1150, hl: 1.98, hw: .84, ht: 1.45, base: 2.45,
-    accel: 18.5, top: 33, brake: 25, grip: 17.5, steer: .6, armor: .95, nose: 1.3,
-    power: 'swap', powerName: 'First Lesson', powerText: 'The nearest driver forgets everything: left is right and the brake is the gas for 3 seconds.',
-    cooldown: 15, duration: 3, plus: 'Fast, nimble and quick to recharge', minus: 'Built out of biscuit tins',
-    bars: { Speed: 5, Armour: 1, Agility: 5, Punch: 2 },
+  truck: {
+    name: 'The Melon Express', kind: 'Painted old truck', mass: 3300, hl: 3.2, hw: 1.14, ht: 3.1, base: 3.9,
+    accel: 12, top: 24.5, brake: 18, grip: 12.5, steer: .6, armor: .83, nose: 1.05,
+    power: 'melons', powerName: 'Watermelon Sale', powerText: 'Drops ten watermelons behind you. Whoever drives over one takes damage and spins out.',
+    cooldown: 19, duration: 2.5, bars: { Speed: 2, Armour: 3, Agility: 1, Punch: 5 },
   },
 };
 export const PARKED = { name: 'Parked car', kind: 'Double parked', mass: 1250, hl: 2.1, hw: .86, ht: 1.42, base: 2.6, accel: 0, top: 1, brake: 6, grip: 9, steer: 0, armor: .8, nose: 1 };

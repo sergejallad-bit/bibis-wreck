@@ -65,3 +65,8 @@ button.quiet{padding:9px 16px;border:2px solid var(--cream);border-radius:10px;b
 .sheet dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px 18px;margin-top:12px}.sheet dt{font:400 21px/1.25 var(--disp);color:var(--red)}
 @media(max-width:820px){.go{flex-wrap:wrap}#demobar{grid-template-columns:auto minmax(0,1fr);gap:10px}#demobar .row{grid-column:1/-1;flex-direction:row}}
 #rivals{left:auto;right:18px;transform:none;gap:5px}#rivals div{width:clamp(60px,calc((100vw - 370px)/8),104px)}#purse small{text-align:left}
+
+#cars{grid-template-columns:repeat(6,minmax(0,1fr));gap:9px}#cars button{padding:10px 12px;display:flex;flex-direction:column}#cars h2{font-size:22px;margin:2px 0 8px}#cars em{font-size:13px}#cars .stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 9px;font-size:12px;margin-top:auto}
+#about{display:flex;align-items:center;gap:14px;margin-top:9px;padding:10px 16px;border-radius:12px;background:#3b1713ee}#about svg{flex:none;width:38px;fill:none;stroke:var(--sun);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}#about b{color:var(--sun);font:400 20px/1.2 var(--disp);margin-inline-end:6px}
+#smog{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(circle,#0b0a0aa8 0,#0b0a0af5 60%)}
+@media(max-width:820px){#cars{grid-template-columns:repeat(3,minmax(0,1fr))}#cars .stats{display:none}}

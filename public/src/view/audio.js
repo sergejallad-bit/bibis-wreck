@@ -7,7 +7,7 @@ export function startAudio() {
 }
 export function toggleMute() { muted = !muted; if (out) out.gain.value = muted ? 0 : .75; return muted; }
 export function quiet(q) { if (out && !muted) out.gain.setTargetAtTime(q ? 0 : .75, ctx.currentTime, .05); }
-const VOICE = { icecream: [34, .5, 520, 'sawtooth'], tow: [28, .62, 430, 'sawtooth'], school: [52, .85, 900, 'square'] };
+const VOICE = { taxi: [40, .7, 620, 'sawtooth'], fancy: [58, 1.5, 1500, 'sawtooth'], suv: [54, .8, 760, 'triangle'], bus: [24, .55, 380, 'square'], tow: [28, .62, 430, 'sawtooth'], truck: [26, .58, 420, 'sawtooth'] };
 export function engine(id, car, rev, load, vol, pan) {
   if (!ctx) return; let e = engines.get(id); const [f0, k, cut, type] = VOICE[car];
   if (!e) { if (vol < .01) return; e = { a: ctx.createOscillator(), b: ctx.createOscillator(), c: ctx.createOscillator(), n: ctx.createBufferSource(), ng: ctx.createGain(), f: ctx.createBiquadFilter(), g: ctx.createGain(), p: ctx.createStereoPanner() }; e.a.type = type; e.b.type = 'sawtooth'; e.c.type = 'triangle'; e.n.buffer = noise; e.n.loop = true; e.f.type = 'lowpass'; e.g.gain.value = 0; const w = ctx.createGain(); w.gain.value = .5; e.a.connect(w); e.b.connect(w); e.c.connect(w); e.n.connect(e.ng).connect(w); w.connect(e.f).connect(e.g).connect(e.p).connect(out); for (const o of [e.a, e.b, e.c, e.n]) o.start(); engines.set(id, e); }
@@ -27,7 +27,9 @@ export function ready() { if (!ctx) return; tone(660, .1, .12, 'triangle'); tone
 export function wrench() { if (!ctx) return; for (let i = 0; i < 5; i++) burst(3200, 6, .05, .35, 'bandpass', 2600); tone(1900, .07, .08, 'square', 1500); }
 export function horn(vol) { if (!ctx) return; for (const f of [392, 494]) tone(f, .35, vol * .22, 'sawtooth', f); }
 export function hook() { if (!ctx) return; for (let i = 0; i < 9; i++) tone(1400 + (i % 2) * 300, .03, .1, 'square', 900, i * .03); burst(900, 2, .3, .4); }
-export function swap(vol) { if (!ctx) return; for (let i = 0; i < 6; i++) tone(500 + (i % 2) * 260, .12, vol * .16, 'sine', 300 + (i % 2) * 500, i * .09); tone(2100, .5, vol * .16, 'square', 2050); }
-const TUNE = [[7, 1], [4, .5], [5, .5], [7, 1], [12, 1], [11, .5], [9, .5], [7, 1], [4, 1], [5, .5], [2, .5], [4, .5], [7, .5], [0, 2]]; // original little melody
-export function jingle(vol) { if (!ctx) return; let t = 0; for (const [n, d] of TUNE) { const f = 523 * Math.pow(2, n / 12); tone(f, .4, vol * .2, 'triangle', f, t); tone(f * 2.01, .25, vol * .07, 'sine', f * 2, t); t += d * .36; } }
+export function bigHorn(vol) { if (!ctx || vol < .02) return; for (const f of [311, 370, 466, 233]) for (const w of [0, .22]) tone(f, w ? .75 : .15, vol * .26, 'sawtooth', f * .985, w); burst(500, .6, .7, vol * .6, 'lowpass', 80); }
+export function shield(vol) { if (!ctx) return; for (const [i, n] of [0, 4, 7, 12].entries()) tone(440 * 2 ** (n / 12), .7, vol * .12, 'triangle', 440 * 2 ** (n / 12), i * .05); }
+export function beeps(vol) { if (!ctx) return; for (let i = 0; i < 4; i++) tone(1850, .06, vol * .13, 'square', 1850, i * .1); }
+export function cough(vol) { if (!ctx) return; for (const t of [0, 1, 2]) { tone(70, .14, vol * .5, 'sawtooth', 34, t * .17); burst(240, 1, .2, vol * .5, 'lowpass', 70); } }
+export function splat(vol) { if (!ctx) return; burst(900, .8, .22, vol * .9, 'lowpass', 120); tone(180, .12, vol * .4, 'sine', 60); }
 export function fanfare(win) { if (!ctx) return; (win ? [0, 4, 7, 12, 7, 12, 16] : [7, 6, 5, 4, 0]).forEach((n, i) => { const f = 392 * Math.pow(2, n / 12); tone(f, .35, .18, 'sawtooth', f, i * .14); tone(f / 2, .35, .12, 'triangle', f / 2, i * .14); }); }

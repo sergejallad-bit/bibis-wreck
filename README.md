@@ -2,9 +2,9 @@
 
 A car wrecking game for the browser, set in the streets of Gemmayzeh and Mar Mikhael in Beirut. Ram the other drivers, collect tokens, repair when you can afford it, and be the last car running.
 
-This is step 1, "prove the fun": two long parallel streets (Gouraud and Armenia, and the Charles Helou highway) with side streets, three cars, seven computer drivers, crash damage, tokens, ramps and two repair shops.
+This is step 1, "prove the fun": two long parallel streets (Gouraud and Armenia, and the Charles Helou highway) with side streets, six cars (old taxi, fancy car, small SUV, tired bus, tow truck, painted truck), seven computer drivers, crash damage, tokens, ramps and two repair shops.
 
-At zero health a car is not out yet: it burns, still drives and hits harder for up to half a minute, unless it reaches a repair shop first.
+At zero health a car is not out yet: it burns, still drives and hits harder for up to half a minute, unless it reaches a repair shop first. After 7 minutes the shops close and every hit hurts 50% more, so matches always end.
 
 ## Play it on your computer
 

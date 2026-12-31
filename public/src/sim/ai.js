@@ -47,9 +47,8 @@ function think(m, c) {
 export function aiInput(m, c, dt) {
   const br = c.brain, b = c.b, inp = { throttle: 0, steer: 0, hand: 0, power: 0 }, v = speed(b), [fx, fz] = fwd(b);
   br.think -= dt; if (br.think <= 0) think(m, c);
-  if (c.lured) br.goal = [c.lured.b.x, c.lured.b.z];
   let gx = b.x + fx * 10, gz = b.z + fz * 10; const t = br.target && m.byId[br.target];
-  const direct = c.lured || (br.mode === 'hunt' && t && hyp(t.b.x - b.x, t.b.z - b.z) < 34 ? t : null);
+  const direct = br.mode === 'hunt' && t && hyp(t.b.x - b.x, t.b.z - b.z) < 34 ? t : null;
   let ram = false;
   if (direct && W.clear(b.x, b.z, direct.b.x, direct.b.z, 1.15)) {
     const d = hyp(direct.b.x - b.x, direct.b.z - b.z), lead = clamp(d / Math.max(14, v + 6), 0, .9);
@@ -61,6 +60,8 @@ export function aiInput(m, c, dt) {
     br.pi = far; [gx, gz] = br.path[far];
     if (far === br.path.length - 1 && br.goal && br.mode !== 'hunt') [gx, gz] = br.goal;
   }
+  // Two cars can chase each other's tail forever. Whoever notices first backs off for a new run-up.
+  if (ram && Math.abs(b.w) > .7 && v > 4) { br.circle = (br.circle || 0) + dt; if (br.circle > 4) { br.circle = 0; br.back = 1.6; br.backSteer = 0; } } else br.circle = Math.max(0, (br.circle || 0) - dt * .7);
   const dist = hyp(gx - b.x, gz - b.z), err = wrap(Math.atan2(gz - b.z, gx - b.x) - b.h);
   // After a crash, take a run-up instead of pushing noses.
   if (br.back > 0) {
@@ -68,7 +69,7 @@ export function aiInput(m, c, dt) {
     if (W.dist(b.x - fx * (b.spec.hl + .5), b.z - fz * (b.spec.hl + .5)) < .15) br.back = 0;
     return finish(m, c, inp, t);
   }
-  if (br.mode === 'repair' && br.goal && !c.lured) {
+  if (br.mode === 'repair' && br.goal) {
     const sd = hyp(br.goal[0] - b.x, br.goal[1] - b.z);
     if (sd < 3) { inp.throttle = v > 1 ? -Math.sign(b.vx * fx + b.vz * fz) : 0; return finish(m, c, inp, t); }
     if (sd < 17 && v > 7) { inp.steer = clamp(err * 2.4, -1, 1); inp.throttle = -.8; return finish(m, c, inp, t); }
@@ -88,7 +89,8 @@ export function aiInput(m, c, dt) {
 function finish(m, c, inp, t) {
   if (c.charge >= 1 && !c.active && t && !c.repairing) {
     const d = hyp(t.b.x - c.b.x, t.b.z - c.b.z), p = c.spec.power;
-    if ((p === 'jingle' && d < 26 && speed(c.b) > 6) || (p === 'hook' && d < 13 && W.clear(c.b.x, c.b.z, t.b.x, t.b.z, .3)) || (p === 'swap' && d < 22 && speed(t.b) > 7)) if (m.R() < .03) inp.power = 1;
+    const [fx, fz] = fwd(c.b), dx = t.b.x - c.b.x, dz = t.b.z - c.b.z, behind = m.cars.some(o => { if (o === c || o.dead) return false; const x = o.b.x - c.b.x, z = o.b.z - c.b.z, l = hyp(x, z); return l < 17 && (x * fx + z * fz) / l < -.6; }), close = -((t.b.vx - c.b.vx) * dx + (t.b.vz - c.b.vz) * dz) / (d || 1);
+    if ((p === 'horn' && d < 8) || (p === 'hook' && d < 13 && W.clear(c.b.x, c.b.z, t.b.x, t.b.z, .3)) || ((p === 'smoke' || p === 'melons') && behind && speed(c.b) > 5) || ((p === 'shield' || p === 'assist') && d < 13 && close > 6)) if (m.R() < .08) inp.power = 1;
   }
   return inp;
 }

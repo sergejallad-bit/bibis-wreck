@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>BiBis Wreck</title>
-<meta name="claude:search" content="A 3D car wrecking game set in the streets of Gemmayzeh and Mar Mikhael in Beirut. Pick an ice cream truck, a tow truck or a driving school car, ram the computer drivers, collect tokens, repair at the garage and be the last car running. Car combat, demolition derby, last one standing.">
+<meta name="claude:search" content="A 3D car wrecking game set in the streets of Gemmayzeh and Mar Mikhael in Beirut. Pick an old taxi, a fancy car, a small SUV, a tired bus, a tow truck or a painted melon truck, ram the computer drivers, collect tokens, repair at the garage and be the last car running. Car combat, demolition derby, last one standing.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="data:,">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -13,7 +13,7 @@
 </head>
 <body>
 <canvas id="view"></canvas>
-<div id="hurt"></div><div id="labels"></div>
+<div id="smog"></div><div id="hurt"></div><div id="labels"></div>
 
 <div id="hud" hidden>
   <div id="rivals"></div>
@@ -29,6 +29,7 @@
 <main id="menu">
   <header><h1>BiBis Wreck</h1><p>Gemmayzeh to Mar Mikhael, Beirut. Eight drivers, no patience. Last car running wins.</p></header>
   <section id="cars" role="radiogroup" aria-label="Choose your car"></section>
+  <section id="about"></section>
   <footer>
     <div class="keys"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows: drive</span><span><kbd>Space</kbd> handbrake</span><span><kbd>Shift</kbd> superpower</span><span><kbd>E</kbd> buy a power refill</span><span><kbd>R</kbd> unstick</span><span><kbd>C</kbd> camera</span><span><kbd>M</kbd> sound</span><span><kbd>P</kbd> pause</span><span>Gamepad works too</span></div>
     <div class="go"><label>Graphics <select id="quality"><option value="0">Light</option><option value="1" selected>Balanced</option><option value="2">Rich</option></select></label><button id="how" class="quiet">How it works</button><button id="demo" class="quiet">Watch the superpower</button><button id="start" disabled>Loading Beirut…</button></div>
@@ -40,7 +41,7 @@
 <div id="brief" class="sheet" hidden><div><h2>How to survive</h2>
   <dl><dt>Win</dt><dd>Ram the other seven until you are the last car running. Hit with your nose, and hit their sides.</dd>
   <dt>Tokens</dt><dd>They are your repair money. They hide in corners, along walls and in the air behind ramps. Every rival you wreck pays 5.</dd>
-  <dt>Repair</dt><dd>Park under a giant green wrench. The first repair costs 3 tokens, each one after costs 2 more.</dd>
+  <dt>Repair</dt><dd>Park under a giant green wrench. The first repair costs 3 tokens, each one after costs 2 more. After 7 minutes the shops close.</dd>
   <dt>Superpower</dt><dd>Press <kbd>Shift</kbd> when the yellow ring is full. It fills by itself, or press <kbd>E</kbd> and pay 3 tokens.</dd>
   <dt>Wrecked?</dt><dd>Not yet. At zero your car burns but still drives and hits harder for a few seconds. Reach a wrench, or take someone with you.</dd></dl>
   <div class="row"><button id="gotit">Drive</button></div></div></div>
