@@ -10,14 +10,14 @@ export const CARS = {
   },
   tow: {
     name: 'The Repossessor', kind: 'Tow truck', mass: 2500, hl: 2.85, hw: 1.04, ht: 2.15, base: 3.4,
-    accel: 14, top: 27.5, brake: 21, grip: 13.5, steer: .56, armor: 1.3, nose: 1.2,
+    accel: 14, top: 27.5, brake: 21, grip: 13.5, steer: .56, armor: 1.38, nose: 1.2,
     power: 'hook', powerName: 'Express Towing', powerText: 'Hooks the nearest car and drags it behind you. Swing it into a wall for extra damage.',
     cooldown: 18, duration: 5, plus: 'Hits hardest with its nose', minus: 'Takes 50% more damage while towing',
     bars: { Speed: 3, Armour: 3, Agility: 3, Punch: 5 },
   },
   school: {
     name: 'Learner Fatality', kind: 'Driving school car', mass: 1150, hl: 1.98, hw: .84, ht: 1.45, base: 2.45,
-    accel: 18.5, top: 33, brake: 25, grip: 17.5, steer: .6, armor: .98, nose: 1.3,
+    accel: 18.5, top: 33, brake: 25, grip: 17.5, steer: .6, armor: .955, nose: 1.3,
     power: 'swap', powerName: 'First Lesson', powerText: 'The nearest driver forgets everything: left is right and the brake is the gas for 3 seconds.',
     cooldown: 15, duration: 3, plus: 'Fast, nimble and quick to recharge', minus: 'Built out of biscuit tins',
     bars: { Speed: 5, Armour: 1, Agility: 5, Punch: 2 },

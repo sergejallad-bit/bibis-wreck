@@ -65,7 +65,7 @@ export function aiInput(m, c, dt) {
   // After a crash, take a run-up instead of pushing noses.
   if (br.back > 0) {
     br.back -= dt; inp.throttle = -1; inp.steer = br.backSteer;
-    if (W.dist(b.x - fx * (b.spec.hl + 1.2), b.z - fz * (b.spec.hl + 1.2)) < .7) br.back = 0;
+    if (W.dist(b.x - fx * (b.spec.hl + .5), b.z - fz * (b.spec.hl + .5)) < .15) br.back = 0;
     return finish(m, c, inp, t);
   }
   if (br.mode === 'repair' && !c.lured) {
@@ -78,7 +78,7 @@ export function aiInput(m, c, dt) {
   inp.throttle = v > corner && !ram ? -.7 : br.who.skill;
   if (ae > 1.1 && v > 9) { inp.hand = ae > 1.5 ? 1 : 0; inp.throttle = ae > 1.7 ? -.4 : .5; }
   if (ae > 2.2 && v < 7 && dist < 16) { br.back = .75; br.backSteer = -Math.sign(err); }
-  if (hyp(b.x - (br.ax ?? 1e9), b.z - br.az) > 3 || c.repairing) { br.ax = b.x; br.az = b.z; br.at = m.t; } else if (m.t - br.at > 5) { inp.reset = 1; br.at = m.t; }
+  if (hyp(b.x - (br.ax ?? 1e9), b.z - (br.az ?? 1e9)) > 3 || c.repairing) { br.ax = b.x; br.az = b.z; br.at = m.t; } else if (m.t - br.at > 5) { inp.reset = 1; br.at = m.t; }
   // Stuck against something?
   br.stuck = v < 1.6 && !c.repairing && b.roof <= 0 ? br.stuck + dt : Math.max(0, br.stuck - dt * 2);
   if (br.stuck > .55) { br.stuck = 0; br.back = .7 + m.R() * .8; br.backSteer = ram ? (m.R() - .5) : -Math.sign(err || 1); }

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Kit, MATS } from './build.js';
-import { softDot, smokePuff, text } from './textures.js';
+import { softDot, smokePuff, blob, text } from './textures.js';
 import { WORLD as W, LAYOUT, POTHOLE } from '../sim/world.js';
 
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -42,9 +42,9 @@ export class Fx {
     // skid marks: a ring of quads
     this.sn = 1500; this.si = 0; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.sn * 12), 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(this.sn * 16), 4)); const ix = []; for (let i = 0; i < this.sn; i++) ix.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 1, i * 4 + 3, i * 4 + 2); g.setIndex(ix); this.sg = g; const sm = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4 })); sm.frustumCulled = false; scene.add(sm); this.last = new Map();
     // sherbet
-    const dot = softDot(); this.slicks = []; for (let i = 0; i < 60; i++) { const m = new THREE.Mesh(new THREE.CircleGeometry(1.7, 20), new THREE.MeshStandardMaterial({ color: ['#ff9fc0', '#a8e6d5', '#fff0c9'][i % 3], roughness: .12, transparent: true, alphaMap: dot, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 })); m.rotation.x = -Math.PI / 2; m.position.y = .02 + i * .0002; m.scale.set(rnd(.8, 1.2), rnd(.7, 1.1), 1); m.visible = false; scene.add(m); this.slicks.push(m); } this.sl = 0;
+    const dot = blob(); this.slicks = []; for (let i = 0; i < 60; i++) { const m = new THREE.Mesh(new THREE.CircleGeometry(1.7, 20), new THREE.MeshStandardMaterial({ color: ['#ff9fc0', '#a8e6d5', '#fff0c9'][i % 3], roughness: .12, transparent: true, alphaMap: dot, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 })); m.rotation.x = -Math.PI / 2; m.position.y = .02 + i * .0002; m.scale.set(rnd(.8, 1.2), rnd(.7, 1.1), 1); m.visible = false; scene.add(m); this.slicks.push(m); } this.sl = 0;
     // tokens
-    const cg = new THREE.CylinderGeometry(.5, .5, .09, 28); cg.rotateX(Math.PI / 2); const ct = text(['B'], 128, 128, '#e0a820', '#7a4a08', '900 $px Georgia'); this.cm = new THREE.InstancedMesh(cg, [new THREE.MeshStandardMaterial({ color: '#ffc93a', metalness: .85, roughness: .25, emissive: '#7a4b00', emissiveIntensity: .7 }), ...[0, 1].map(() => new THREE.MeshStandardMaterial({ map: ct, metalness: .6, roughness: .3, emissive: '#6b4000', emissiveIntensity: .6 }))], 90); this.cm.castShadow = true; this.cm.frustumCulled = false; scene.add(this.cm);
+    const cg = new THREE.CylinderGeometry(.5, .5, .09, 28); cg.rotateX(Math.PI / 2); const ct = text(['BB'], 128, 128, '#e0a820', '#7a4a08', '900 $px Georgia'); this.cm = new THREE.InstancedMesh(cg, [new THREE.MeshStandardMaterial({ color: '#ffc93a', metalness: .85, roughness: .25, emissive: '#7a4b00', emissiveIntensity: .7 }), ...[0, 1].map(() => new THREE.MeshStandardMaterial({ map: ct, metalness: .6, roughness: .3, emissive: '#6b4000', emissiveIntensity: .6 }))], 90); this.cm.castShadow = true; this.cm.frustumCulled = false; scene.add(this.cm);
     // street clutter, one instanced mesh per kind
     this.props = {}; const mat = MATS.trim(); LAYOUT.props.forEach((p, i) => (this.props[p.t] ??= { list: [] }).list.push({ i, ...p })); this.fly = [];
     for (const t in this.props) { const k = new Kit(); k.coarse = true; P_BUILD[t](k); const f = k.finish().body, geo = mergeGeometries(Object.values(f)), P = this.props[t]; P.mesh = new THREE.InstancedMesh(geo, mat, P.list.length); P.mesh.castShadow = q > 0; P.mesh.receiveShadow = true; P.at = {}; P.list.forEach((p, j) => { P.at[p.i] = j; this.setProp(P.mesh, j, p.x, 0, p.z, 0, -p.a, 0); }); P.mesh.computeBoundingSphere(); P.mesh.frustumCulled = false; scene.add(P.mesh); }

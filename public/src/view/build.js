@@ -9,6 +9,14 @@ export function paint(geo, color) {
   for (let i = 0; i < n; i++) { if (f) C.set(f(geo.attributes.position.getX(i), geo.attributes.position.getY(i), geo.attributes.position.getZ(i))); a[i * 3] = C.r; a[i * 3 + 1] = C.g; a[i * 3 + 2] = C.b; }
   geo.setAttribute('color', new THREE.BufferAttribute(a, 3)); return geo;
 }
+/** Cuts triangles along x or y planes so that two-tone paint gets a crisp edge. */
+function slice(g, axis, at) {
+  const p = g.attributes.position.array, o = []; for (let i = 0; i < p.length; i += 9) {
+    const T = [0, 3, 6].map(k => [p[i + k], p[i + k + 1], p[i + k + 2]]), out = [[], []]; T.forEach((a, k) => { const b = T[(k + 1) % 3], da = a[axis] - at, db = b[axis] - at; if (da >= 0) out[0].push(a); if (da <= 0) out[1].push(a); if (da * db < 0) { const t = da / (da - db), m = a.map((v, j) => v + (b[j] - v) * t); out[0].push(m); out[1].push(m); } });
+    for (const q of out) for (let k = 2; k < q.length; k++) o.push(...q[0], ...q[k - 1], ...q[k]);
+  }
+  const r = new THREE.BufferGeometry(); r.setAttribute('position', new THREE.Float32BufferAttribute(o, 3)); return r;
+}
 export class Kit {
   constructor() { this.groups = {}; this.warp = null; }
   /** part: name of the (detachable) part, mat: paint | trim | glass | glow */
@@ -23,10 +31,10 @@ export class Kit {
   cyl(r0, r1, h, mat, color, at, o = {}) { return this.put(new THREE.CylinderGeometry(r0, r1, h, o.sides || (this.coarse ? 10 : 16)), mat, color, { at, ...o }); }
   ball(r, mat, color, at, o = {}) { const g = new THREE.SphereGeometry(r, this.coarse ? 8 : 20, this.coarse ? 6 : 14); if (o.scale) g.scale(...o.scale); return this.put(g, mat, color, { at, ...o }); }
   /** Side outline [x, y] pushed across the car's width, with rounded edges and wheel arches cut out. */
-  body(points, hw, color, { bevel = .07, wheels = [], edge = .3, part = 'body', mat = 'paint', crease = .7 } = {}) {
+  body(points, hw, color, { bevel = .07, wheels = [], edge = .3, part = 'body', mat = 'paint', crease = .7, cuts = [] } = {}) {
     const s = new THREE.Shape(); s.moveTo(...points[0]); for (const w of wheels) { s.lineTo(w[0] - w[2], points[0][1]); const dy = points[0][1] - w[1], a = Math.asin(Math.max(-1, Math.min(1, dy / w[2]))); void a; s.absarc(w[0], w[1] > points[0][1] ? points[0][1] : w[1], w[2], Math.PI, 0, true); } for (const p of points.slice(1)) s.lineTo(...p); s.closePath();
-    let g = new THREE.ExtrudeGeometry(s, { depth: (hw - bevel) * 2, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelOffset: -bevel, bevelSegments: 3, curveSegments: 12 }); g.translate(0, 0, -(hw - bevel)); g.deleteAttribute('uv'); g = new TessellateModifier(edge, 7).modify(g);
-    const p = g.attributes.position, v = new THREE.Vector3(); paint(g, color); if (this.warp) for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); this.warp(v); p.setXYZ(i, v.x, v.y, v.z); }
+    let g = new THREE.ExtrudeGeometry(s, { depth: (hw - bevel) * 2, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelOffset: -bevel, bevelSegments: 3, curveSegments: 12 }); g.translate(0, 0, -(hw - bevel)); g.deleteAttribute('uv'); if (g.index) g = g.toNonIndexed(); for (const [ax, at] of cuts) g = slice(g, ax, at); g = new TessellateModifier(edge, 7).modify(g);
+    const p = g.attributes.position, v = new THREE.Vector3(); paint(g, color); if (typeof color === 'function') { const a = g.attributes.color; for (let i = 0; i < p.count; i += 3) { C.set(color((p.getX(i) + p.getX(i + 1) + p.getX(i + 2)) / 3, (p.getY(i) + p.getY(i + 1) + p.getY(i + 2)) / 3)); for (let k = 0; k < 3; k++) a.setXYZ(i + k, C.r, C.g, C.b); } } if (this.warp) for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); this.warp(v); p.setXYZ(i, v.x, v.y, v.z); }
     g = toCreasedNormals(g, crease); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2)); ((this.groups[part] ??= {})[mat] ??= []).push(g); return this;
   }
   /** Flat panel given as a side outline at depth z (both sides unless one is asked for). */

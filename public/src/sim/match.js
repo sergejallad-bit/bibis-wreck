@@ -7,7 +7,7 @@ import { makeBody, drive, hitWalls, hitCars, fwd, speed } from './physics.js';
 import { makeBrain, aiInput } from './ai.js';
 
 export const DT = 1 / 60;
-export const RULES = { dmg: .37, wall: .22, maxHit: 48, wreckStays: 22, resetWait: 4, tokensPerWreck: 5, coinCount: 24, coinBack: 14, repairTime: 4, repairHeal: 60, repairWait: 14, priceStart: 3, priceStep: 2, boostPrice: 3, creditTime: 7, aiVsHuman: .8 };
+export const RULES = { dmg: .31, wall: .22, maxHit: 48, wreckStays: 22, resetWait: 4, tokensPerWreck: 5, coinCount: 24, coinBack: 14, repairTime: 4, repairHeal: 60, repairWait: 14, priceStart: 3, priceStep: 2, boostPrice: 3, creditTime: 7, aiVsHuman: .8 };
 
 /** opts: {seed, players:[{car, human?, name?, color}]} */
 export function createMatch(opts) {

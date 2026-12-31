@@ -5,7 +5,7 @@ import { clamp, hyp, rng } from './util.js';
 
 export const CELL = 0.5, NAV = 2;
 export const CLOCK = { x: -3.3, z: -9, r: 5.2 };      // the clock tower's base in the square
-export const SHOP = { x: -50, z: -127, r: 5.5, h: 0.28 }; // drive-in repair shop on the small plaza
+export const SHOP = { x: -84, z: -194, r: 5.5, h: 0.27 }; // drive-in repair shop at the north-west corner
 
 function insidePoly(p, x, z) {
   let c = false;
@@ -99,7 +99,7 @@ function build() {
     if (n > bestN) { bestN = n; best = id; }
   }
   for (let k = 0; k < cost.length; k++) if (region[k] !== best) cost[k] = 0;
-  const g = new Float32Array(nw * nh), from = new Int32Array(nw * nh), stamp = new Int32Array(nw * nh); let run = 0;
+  const g = new Float64Array(nw * nh), from = new Int32Array(nw * nh), stamp = new Int32Array(nw * nh); let run = 0;
   const cellOf = (x, z) => {
     const cx = clamp(Math.floor((x - x0) / NAV), 1, nw - 2), cz = clamp(Math.floor((z - z0) / NAV), 1, nh - 2);
     for (let r = 0; r < 9; r++) for (let b = -r; b <= r; b++) for (let a = -r; a <= r; a++) {
@@ -109,7 +109,7 @@ function build() {
     return -1;
   };
   W.reachable = (x, z) => { const k = Math.floor((z - z0) / NAV) * nw + Math.floor((x - x0) / NAV); return cost[k] > 0; };
-  const heapK = new Int32Array(nw * nh * 4), heapF = new Float32Array(nw * nh * 4);
+  const heapK = new Int32Array(nw * nh * 4), heapF = new Float64Array(nw * nh * 4);
   const extra = new Float32Array(nw * nh);
   /** blockers: [[x, z], ...] cars standing in the way; the path avoids them when it can. */
   W.path = (ax, az, bx, bz, blockers = []) => {

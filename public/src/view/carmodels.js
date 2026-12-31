@@ -20,7 +20,7 @@ export const colorOf = (car, i) => PAL[car][i % 3][0];
 const BUILD = {
   icecream(k, [a, b, c]) {
     k.warp = taper(1.25, 2.6, .05, 1.9, 2.75, .1, .03); const W = 1.08;
-    k.body([[-2.72, .42], [2.6, .42], [2.75, .62], [2.75, 1.16], [2.42, 1.36], [1.86, 2.36], [1.62, 2.56], [-2.62, 2.6], [-2.75, 2.46]], W, (x, y) => (y < 1.02 ? a : y < 1.13 ? c : b), { wheels: [[-1.7, .4, .5], [1.75, .4, .5]], bevel: .13 });
+    k.body([[-2.72, .42], [2.6, .42], [2.75, .62], [2.75, 1.16], [2.42, 1.36], [1.86, 2.36], [1.62, 2.56], [-2.62, 2.6], [-2.75, 2.46]], W, (x, y) => (y < 1.02 ? a : y < 1.13 ? c : b), { wheels: [[-1.7, .4, .5], [1.75, .4, .5]], bevel: .13, cuts: [[1, 1.02], [1, 1.13]] });
     k.pane([2.37, 1.45], [1.9, 2.28], .86, 'glass', GLASS); k.side([[2.2, 1.45], [1.8, 2.16], [1.18, 2.16], [1.18, 1.45]], W + .006, 'glass', GLASS);
     k.side([[.75, 1.22], [.75, 2.2], [-1.75, 2.2], [-1.75, 1.22]], W + .006, 'glass', '#2a1c12', { only: 1 }); // serving hatch
     k.box(2.7, .06, .42, 'trim', '#e9ddc2', [-.5, 1.2, W + .18], { part: 'counter' }); for (let i = 0; i < 8; i++) { const x = -1.72 + i * .35; k.put(new THREE.BoxGeometry(.35, .035, .72, 1, 1, 3), 'trim', i % 2 ? '#fff8ea' : a, { rot: [.42, 0, 0], at: [x, 2.18, W + .3], part: 'awning' }); k.cyl(.175, .175, .03, 'trim', i % 2 ? '#fff8ea' : a, [x, 2.02, W + .62], { rot: [Math.PI / 2, 0, 0], part: 'awning' }); }
@@ -29,12 +29,12 @@ const BUILD = {
     // the cone
     const cx = -.6; k.cyl(.66, .5, .16, 'trim', '#d8d2c4', [cx, 2.66, 0], { part: 'cone' }); k.put(new THREE.ConeGeometry(.6, 1.25, 20, 6), 'trim', (x, y) => (Math.floor(y * 9 + x * 9) % 2 ? '#c98d42' : '#e0aa5d'), { rot: [Math.PI, 0, 0], at: [cx, 3.24, 0], part: 'cone' }); k.ball(.64, 'paint', a, [cx, 3.98, 0], { part: 'cone' }); k.ball(.52, 'paint', '#fff0d6', [cx + .06, 4.5, .05], { part: 'cone' }); k.ball(.38, 'paint', c, [cx, 4.94, 0], { part: 'cone' }); k.ball(.13, 'paint', '#c9152b', [cx, 5.33, 0], { part: 'cone' });
     for (let i = 0; i < 9; i++) { const t = i * .7; k.ball(.15, 'paint', a, [cx + Math.cos(t) * .56, 3.72 - (i % 3) * .07, Math.sin(t) * .56], { scale: [1, 1.5, 1], part: 'cone' }); } for (const s of [1, -1]) { k.ball(.09, 'trim', '#1a1a1a', [cx + .6, 4.04, s * .2], { part: 'cone' }); k.cyl(.05, .24, .34, 'chrome', STEEL, [1.2, 2.78, s * .4], { rot: [0, 0, -Math.PI / 2] }); }
-    front(k, 2.75, .66, .98, W, .13); bumpers(k, 2.8, -2.8, .5, W, '#e8e2d2'); rearDoors(k, -2.755, .7, 2.3, .9, b); doors(k, [[2.02, .72], [2.02, 1.36], [1.1, 1.36], [1.1, .72]], W, a);
+    front(k, 2.75, .66, .98, W, .13); bumpers(k, 2.8, -2.8, .5, W, '#e8e2d2'); rearDoors(k, -2.755, .7, 2.3, .9, b); doors(k, [[1.12, .5], [1.12, 1.01], [.2, 1.01], [.2, .5]], W, a);
     mirrors(k, 2.05, 1.75, W); return { wheels: [1.75, -1.7, .43, .27, W - .15], smoke: [2.4, 1.2] };
   },
   tow(k, [a, b]) {
     k.warp = taper(1.2, 2.1, .1, 2, 2.85, .09, 0); const W = 1.04;
-    k.body([[-2.8, .5], [2.7, .5], [2.82, .7], [2.8, 1.18], [1.72, 1.32], [1.22, 2.0], [1.05, 2.1], [.12, 2.12], [-.02, 2.0], [-.06, 1.06], [-2.8, 1.06]], W, (x, y) => (y < .78 ? b : x < -.1 && y > 1.02 ? '#3a3c3e' : a), { wheels: [[-1.85, .46, .55], [1.8, .46, .55]], bevel: .09 });
+    k.body([[-2.8, .5], [2.7, .5], [2.82, .7], [2.8, 1.18], [1.72, 1.32], [1.22, 2.0], [1.05, 2.1], [.12, 2.12], [-.02, 2.0], [-.06, 1.06], [-2.8, 1.06]], W, (x, y) => (y < .78 ? b : x < -.1 && y > 1.02 ? '#3a3c3e' : a), { wheels: [[-1.85, .46, .55], [1.8, .46, .55]], bevel: .09, cuts: [[1, .78], [1, 1.02], [0, -.1]] });
     k.pane([1.69, 1.36], [1.26, 1.95], .84, 'glass', GLASS); k.side([[1.52, 1.36], [1.14, 1.93], [.22, 1.95], [.2, 1.36]], W + .006, 'glass', GLASS); k.pane([-.045, 1.35], [-.025, 1.92], .75, 'glass', GLASS);
     // boom, winch and hook
     for (const s of [1, -1]) { k.box(2.75, .17, .15, 'paint', a, [-1.7, 1.78, s * .27], { rot: [0, 0, -.47], part: 'boom' }); k.box(.14, .95, .14, 'trim', '#2c2e30', [-1.55, 1.42, s * .27], { part: 'boom' }); }
@@ -48,7 +48,7 @@ const BUILD = {
   },
   school(k, [a, b]) {
     k.warp = taper(.86, 1.42, .17, 1.15, 1.98, .13, .08); const W = .84;
-    k.body([[-1.9, .27], [1.9, .25], [1.97, .4], [1.94, .66], [1.78, .78], [.92, .92], [.3, 1.34], [.1, 1.4], [-1.02, 1.43], [-1.3, 1.36], [-1.74, .94], [-1.95, .88], [-1.97, .45]], W, (x, y) => (y > .52 && y < .62 ? b : a), { wheels: [[-1.24, .3, .37], [1.24, .3, .37]], bevel: .09, edge: .22 });
+    k.body([[-1.9, .27], [1.9, .25], [1.97, .4], [1.94, .66], [1.78, .78], [.92, .92], [.3, 1.34], [.1, 1.4], [-1.02, 1.43], [-1.3, 1.36], [-1.74, .94], [-1.95, .88], [-1.97, .45]], W, (x, y) => (y > .52 && y < .62 ? b : a), { wheels: [[-1.24, .3, .37], [1.24, .3, .37]], bevel: .09, edge: .22, cuts: [[1, .52], [1, .62]] });
     k.pane([.87, .965], [.36, 1.315], .66, 'glass', GLASS); k.pane([-1.34, 1.31], [-1.7, .98], .62, 'glass', GLASS); k.side([[.72, .93], [.28, 1.27], [-.32, 1.31], [-.32, .92]], W + .005, 'glass', GLASS); k.side([[-.4, .92], [-.4, 1.31], [-1.02, 1.31], [-1.38, .95]], W + .005, 'glass', GLASS);
     // roof sign
     k.box(.34, .1, 1.05, 'trim', '#2a2a2a', [-.35, 1.47, 0], { part: 'roofsign' }); k.box(.26, .4, 1.16, 'paint', '#fffbe8', [-.35, 1.71, 0], { part: 'roofsign' });
@@ -92,7 +92,7 @@ export class CarView {
   dent(x, z, dx, dz, amount) {
     const depth = Math.min(.42, .05 + amount * .016), r = Math.min(1.7, .55 + amount * .034), y0 = this.car === 'icecream' ? 1.1 : .72;
     this.tilt.traverse(m => { const o = m.userData.orig; if (!o) return; const P = m.geometry.attributes.position, N = m.geometry.attributes.normal, p = P.array, q = o.attributes.position.array; let any = false;
-      for (let t = 0; t < p.length; t += 9) { let hit = false; for (let i = t; i < t + 9; i += 3) { const a = p[i] - x, b = (p[i + 1] - y0) * .62, c = p[i + 2] - z, d = Math.sqrt(a * a + b * b + c * c); if (d > r) continue; const s = Math.sin(q[i] * 17.3 + q[i + 1] * 23.1 + q[i + 2] * 11.7), f = (1 - d / r) ** 1.4 * depth * (.8 + .45 * s); let nx = p[i] + dx * f, ny = p[i + 1] - f * .16 + s * f * .12, nz = p[i + 2] + dz * f; const ox = nx - q[i], oy = ny - q[i + 1], oz = nz - q[i + 2], l = Math.sqrt(ox * ox + oy * oy + oz * oz), M = .62; if (l > M) { nx = q[i] + ox * M / l; ny = q[i + 1] + oy * M / l; nz = q[i + 2] + oz * M / l; } p[i] = nx; p[i + 1] = ny; p[i + 2] = nz; hit = true; }
+      for (let t = 0; t < p.length; t += 9) { let hit = false; for (let i = t; i < t + 9; i += 3) { const a = p[i] - x, b = (p[i + 1] - y0) * .62, c = p[i + 2] - z, d = Math.sqrt(a * a + b * b + c * c); if (d > r) continue; const s = Math.sin(q[i] * 5.3 + q[i + 1] * 7.1 + 1) * Math.sin(q[i + 2] * 6.7 + q[i + 1] * 3.3), f = (1 - d / r) ** 1.4 * depth * (.85 + .4 * s); let nx = p[i] + dx * f, ny = p[i + 1] - f * .16 + s * f * .12, nz = p[i + 2] + dz * f; const ox = nx - q[i], oy = ny - q[i + 1], oz = nz - q[i + 2], l = Math.sqrt(ox * ox + oy * oy + oz * oz), M = .62; if (l > M) { nx = q[i] + ox * M / l; ny = q[i + 1] + oy * M / l; nz = q[i + 2] + oz * M / l; } p[i] = nx; p[i + 1] = ny; p[i + 2] = nz; hit = true; }
         if (hit) { any = true; const ax = p[t + 3] - p[t], ay = p[t + 4] - p[t + 1], az = p[t + 5] - p[t + 2], bx = p[t + 6] - p[t], by = p[t + 7] - p[t + 1], bz = p[t + 8] - p[t + 2]; let nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx; const l = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1, n = N.array; for (let i = t; i < t + 9; i += 3) { n[i] = n[i] * .35 + nx / l * .65; n[i + 1] = n[i + 1] * .35 + ny / l * .65; n[i + 2] = n[i + 2] * .35 + nz / l * .65; } } }
       if (any) { P.needsUpdate = N.needsUpdate = true; } });
     for (const w of this.wheels) { const d = Math.hypot(w.h.position.x - x, w.h.position.z - z); if (d < 1.1) w.off = clamp(w.off + (Math.random() - .5) * amount * .012, -.3, .3); }
