@@ -160,6 +160,7 @@ export const PROP_TYPES = {
   crate:   { r: .55, m: 14 }, melon: { r: 1.1, m: 60, tokens: 1 }, bin: { r: .45, m: 25 }, chair: { r: .4, m: 3 },
   table:   { r: .6, m: 10 }, cone: { r: .3, m: 3 }, sign: { r: .35, m: 12 }, meter: { r: .2, m: 20, tokens: 1 },
   cake:    { r: .9, m: 12, tokens: 2 }, scooter: { r: .7, m: 70 }, genset: { r: 1.0, m: 260 }, gas: { r: .4, m: 18 },
+  dump: { r: .95, m: 150 }, bags: { r: .6, m: 9 }, bollard: { r: .16, m: 9 }, sofa: { r: .95, m: 35 }, reserve: { r: .35, m: 14 }, valet: { r: .3, m: 6 }, tyre: { r: .4, m: 12 },
   lamp: { r: .25, m: 90 }, planter: { r: .6, m: 80 }, umbrella: { r: .8, m: 14 }, kaak: { r: .9, m: 50, tokens: 1 },
 };
 export function layout() {
@@ -170,8 +171,15 @@ export function layout() {
   { const { x, z } = POTHOLE; taken.push([x, z, 1.7]); add('cake', x + .2, z - 2.8); for (let i = 0; i < 6; i++) { const a = i * 1.05 + .4; add(i % 3 ? 'chair' : 'cone', x + Math.cos(a) * 3.1, z + Math.sin(a) * 3.1, a); } }
   // Street lamps at a regular distance, both sides. They do not survive the first match.
   for (const r of CITY.roads) { const hw = r.c === 'highway'; if (hw) continue; for (let i = 0; i + 1 < r.p.length; i++) { const [ax, az] = r.p[i], [bx, bz] = r.p[i + 1], l = hyp(bx - ax, bz - az), nx = -(bz - az) / l, nz = (bx - ax) / l; for (let s = 9; s < l - 6; s += 24) for (const e of [1, -1]) { const x0 = ax + (bx - ax) * s / l + (e > 0 ? 0 : (bx - ax) / l * 6), z0 = az + (bz - az) * s / l + (e > 0 ? 0 : (bz - az) / l * 6); let t = 0; while (t < 10 && W.dist(x0 + nx * e * t, z0 + nz * e * t) > 1.35) t += .25; const x = x0 + nx * e * t, z = z0 + nz * e * t; if (t > 2 && t < 10 && free(x, z, 1.5)) add('lamp', x, z, Math.atan2(-nz * e, -nx * e)); } } }
-  let guard = 0;
-  while (props.length < 380 && guard++ < 60000) {
+  // What every street here has: green containers with their overflow, yellow and black bollards, somebody's old sofa, and things that keep a parking place.
+  { const side = (lo, hi, gap, max, f) => { const at = []; let g = 0; while (at.length < max && g++ < 40000) { const x = W.x0 + R() * W.w * CELL, z = W.z0 + R() * W.h * CELL, d = W.dist(x, z); if (d < lo || d > hi) continue; const n = W.normal(x, z); if (!W.reachable(x + n[0] * 2.5, z + n[1] * 2.5) || at.some(q => hyp(q[0] - x, q[1] - z) < gap) || !free(x, z, 1.1)) continue; at.push([x, z]); f(x, z, -n[1], n[0], Math.atan2(n[1], n[0])); } }, put = (t, x, z, a, lo = .4, hi = 9) => { const d = W.dist(x, z); if (d > lo && d < hi && taken.every(q => hyp(q[0] - x, q[1] - z) > PROP_TYPES[t].r * .8 + q[2] * .8) && W.nearShop(x, z) > 9) add(t, x, z, a); };
+    side(1.0, 1.35, 34, 34, (x, z, tx, tz, a) => { const m = 1 + ((R() * 2.6) | 0); for (let i = 0; i < m; i++) put('dump', x + tx * i * 1.75, z + tz * i * 1.75, a + (R() - .5) * .3, .8); for (let i = 0; i < 2 + R() * 3; i++) { const o = R() < .5 ? -1.6 - R() : (m - 1) * 1.75 + 1.6 + R(); put('bags', x + tx * o - tz * R() * .3, z + tz * o + tx * R() * .3, R() * 6); } });
+    side(1.4, 1.5, 24, 30, (x, z, tx, tz) => { for (let i = 0, m = 4 + R() * 5; i < m; i++) { const px = x + tx * i * 1.9, pz = z + tz * i * 1.9, d = W.dist(px, pz); if (d > 1.15 && d < 1.7) put('bollard', px, pz, 0); } });
+    side(.9, 1.2, 60, 11, (x, z, tx, tz, a) => { put('sofa', x, z, a + (R() - .5) * .5, .8); put('bags', x + tx * 1.7, z + tz * 1.7, R() * 6); });
+    side(1.9, 2.3, 20, 26, (x, z, tx, tz, a) => { const t = R() < .5 ? 'reserve' : R() < .5 ? 'valet' : 'tyre'; put(t, x, z, a); if (t === 'reserve') put(R() < .5 ? 'reserve' : 'chair', x + tx * 2.4, z + tz * 2.4, a); });
+    side(.7, 1.3, 13, 30, (x, z, tx, tz, a) => put('bags', x, z, a)); }
+  const fixed = props.length; let guard = 0;
+  while (props.length < fixed + 170 && guard++ < 60000) {
     const x = W.x0 + R() * W.w * CELL, z = W.z0 + R() * W.h * CELL, d = W.dist(x, z);
     if (d < .7 || d > 1.5 || !W.reachable(x + W.normal(x, z)[0] * 2.5, z + W.normal(x, z)[1] * 2.5) || !free(x, z, 1.6)) continue;
     const n = W.normal(x, z), tx = -n[1], tz = n[0], a = Math.atan2(n[1], n[0]), k = R();
@@ -197,7 +205,7 @@ export function layout() {
   while (coins.length < 56 && guard++ < 40000) {
     const x = W.x0 + R() * W.w * CELL, z = W.z0 + R() * W.h * CELL;
     const d = W.dist(x, z), n = d > 0 && d < 2 ? W.normal(x, z) : [0, 0];
-    if (d > .75 && d < 1.05 && W.dist(x + n[0] * 5, z + n[1] * 5) > 1.7 && W.reachable(x + n[0] * 1.4, z + n[1] * 1.4) && RAMPS.every(q => hyp(q.x - x, q.z - z) > 6) && parked.every(q => hyp(q.x - x, q.z - z) > 5) && W.nearShop(x, z) > 9 && coins.every(c => hyp(c[0] - x, c[1] - z) > 15)) coins.push([x, z, 1, -1]);
+    if (d > .75 && d < 1.05 && W.dist(x + n[0] * 5, z + n[1] * 5) > 1.7 && W.reachable(x + n[0] * 1.4, z + n[1] * 1.4) && RAMPS.every(q => hyp(q.x - x, q.z - z) > 6) && parked.every(q => hyp(q.x - x, q.z - z) > 5) && W.nearShop(x, z) > 9 && props2.every(q => (q.t !== 'dump' && q.t !== 'sofa') || hyp(q.x - x, q.z - z) > 1.9) && coins.every(c => hyp(c[0] - x, c[1] - z) > 15)) coins.push([x, z, 1, -1]);
   }
   RAMPS.forEach((r, i) => { for (const [l, y] of [[4, 3.3], [8, 3.7], [12, 3]]) coins.push([r.x + r.c * (RAMP.len / 2 + l), r.z + r.s * (RAMP.len / 2 + l), y, i]); });
   // Starting places: spread out, each pointing down its street.

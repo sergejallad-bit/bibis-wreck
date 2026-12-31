@@ -5,6 +5,8 @@ import { CITY } from '../data/city.js';
 import { WORLD as W, SHOPS, POTHOLE, RAMPS, RAMP, CELL, field } from '../sim/world.js';
 import { rng, hyp, clamp } from '../sim/util.js';
 import { SIGN_COUNT, facadeAtlas, groundTextures, signAtlas, louvre, plaster, roofTile, canvas, tex, text } from './textures.js';
+import { poles, kerbs, ground2, streetLife } from './street.js';
+export { KERB, kerb } from './street.js';
 
 /** Small things far away are switched off; see lod() */
 const LOD = [];
@@ -57,11 +59,16 @@ class Face {
 
 const HOUSE = ['#f1b24a', '#ea8f7c', '#8fcbb0', '#86b9dc', '#f6e3b8', '#d9744c', '#f3d56a', '#e8a7b8', '#c9d99a', '#f3efe2', '#b7a3d6', '#eecb9c'].map(h => lin(h)), SHUT = ['#1f6f63', '#2c5a8c', '#a03a2c', '#3f7d3a', '#5b3d76', '#e9e3d0', '#17616e', '#7c4a22'].map(h => lin(h)), CLOTH = ['#e8453c', '#ffd23f', '#3bb5c2', '#ffffff', '#f283b0', '#4a6fd1', '#79c257', '#ff8b3d'].map(h => lin(h)), WHITE = lin('#f7f1e1');
 
+/** Splashes and soot at street level, and rain marks running down the plaster. */
+function grime(m) {
+  m.onBeforeCompile = s => { s.vertexShader = 'varying vec3 vW;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = position;'); s.fragmentShader = 'varying vec3 vW;\n' + s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+    { float h = vW.x * .83 + vW.z * .61, n = texture2D(map, vec2(h * .21, vW.y * .19)).g, st = texture2D(map, vec2(h * .47, vW.y * .012)).g, lo = 1. - smoothstep(.0, 2.1, vW.y + (n - .8) * 9.); diffuseColor.rgb *= mix(vec3(1.), vec3(.55, .5, .44), lo * .8); diffuseColor.rgb *= mix(1., .74, smoothstep(.86, .7, st) * smoothstep(15., 3., vW.y)); }`); }; return m;
+}
 export function buildCity(scene, quality) {
   const R = rng(2207), A = facadeAtlas(), P = plaster(), info = { emissive: [] }, pick = a => a[(R() * a.length) | 0];
   const std = o => new THREE.MeshStandardMaterial({ vertexColors: true, ...o });
   const B = {
-    wall: new Batch(std({ map: P.map, normalMap: P.normalMap, roughness: .92 })), glass: new Batch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .07, metalness: .35, envMapIntensity: 1.5 }), { cast: false }),
+    wall: new Batch(grime(std({ map: P.map, normalMap: P.normalMap, roughness: .92 }))), glass: new Batch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .07, metalness: .35, envMapIntensity: 1.5 }), { cast: false }),
     metal: new Batch(std({ roughness: .55, metalness: .25 }), { cast: quality > 1, far: 120 }), shut: new Batch(std({ ...louvre(), roughness: .75 }), { cast: false, far: 170 }), goods: new Batch(std({ map: A.map, roughness: .8 }), { cast: false }), sign: new Batch(std({ map: signAtlas(), roughness: .5 }), { cast: false, far: 150 }),
     cloth: new Batch(std({ roughness: .95, side: THREE.DoubleSide }), { far: 150 }), rail: new Batch(std({ color: '#1f1d1c', alphaMap: railTexture(), alphaTest: .4, side: THREE.DoubleSide, roughness: .5, metalness: .5 }), { cast: quality > 1, far: 140 }),
     glow: new Batch(new THREE.MeshBasicMaterial({ vertexColors: true }), { cast: false, receive: false, far: 140 }), roof: new Batch(std({ ...roofTile(), roughness: .85 })),
@@ -135,7 +142,7 @@ export function buildCity(scene, quality) {
   const tg = new THREE.CylinderGeometry(.75, .75, 1.7, 12); tg.translate(0, 1.55, 0); inst(tg, new THREE.MeshStandardMaterial({ roughness: .5 }), tanks, d => { d.scale.setScalar(.8 + R() * .5); return R() < .5 ? '#1d2022' : R() < .6 ? '#2b6cb0' : '#d8d4c8'; });
   const dg = new THREE.SphereGeometry(.62, 12, 5, 0, 6.29, 0, .85); dg.rotateX(1); dg.translate(0, 1.2, 0); inst(dg, new THREE.MeshStandardMaterial({ color: '#e5e5e0', roughness: .5, side: THREE.DoubleSide }), dishes, d => { d.rotation.y = 2.4 + R() * .4; }, false);
   nature(inst, { bushes, trees, palms, pots }, R); spectators(inst, people, R, info); inst(jerseyGeo(), new THREE.MeshStandardMaterial({ roughness: .95 }), jersey, (d, p, i) => (i % 7 === 0 ? '#c9402f' : i % 7 === 1 ? '#f3ead6' : '#bdb4a2'));
-  poles(scene, inst, R); kerbs(scene); ground2(scene); highway(scene, inst, R); for (const s of SHOPS) shopModel(scene, info, s); ramps(scene); portSide(scene, inst, R); return info;
+  poles(scene, inst, R); kerbs(scene); ground2(scene); streetLife(inst); highway(scene, inst, R); for (const s of SHOPS) shopModel(scene, info, s); ramps(scene); portSide(scene, inst, R); return info;
 }
 
 function railTexture() { const [c, g] = canvas(256, 128); g.fillStyle = '#000'; g.fillRect(0, 0, 256, 128); g.strokeStyle = '#fff'; g.lineWidth = 5; for (let x = 0; x <= 256; x += 21.33) { g.beginPath(); g.moveTo(x, 4); g.lineTo(x, 124); g.stroke(); } for (let x = 10.6; x < 256; x += 42.66) { g.beginPath(); g.arc(x, 90, 9, 0, 7); g.stroke(); g.beginPath(); g.ellipse(x, 48, 8, 22, 0, 0, 7); g.stroke(); } g.fillStyle = '#fff'; g.fillRect(0, 0, 256, 11); g.fillRect(0, 116, 256, 8); return tex(c, false); }
@@ -187,51 +194,6 @@ function spectators(inst, people, R, info) {
   const body = new THREE.CapsuleGeometry(.24, .5, 3, 9); body.scale(1.15, 1, .85); body.translate(0, .75, 0); const head = new THREE.SphereGeometry(.21, 12, 9); head.translate(0, 1.42, .06); const hair = new THREE.SphereGeometry(.225, 12, 7, 0, 6.29, 0, 1.75); hair.rotateX(-.5); hair.translate(0, 1.46, .03); const arm = new THREE.CapsuleGeometry(.065, .5, 2, 6); arm.rotateZ(.5); arm.rotateX(-1); arm.translate(.3, 1.02, .22); const arm2 = arm.clone(); arm2.scale(-1, 1, 1); for (let i = 0, a = arm2.index.array; i < a.length; i += 3) { const t = a[i]; a[i] = a[i + 1]; a[i + 1] = t; }
   const M = () => new THREE.MeshStandardMaterial({ roughness: .9 }), C = ['#d8443c', '#3b7dc2', '#f2c14e', '#6bb06a', '#8f5bb0', '#f08fb4', '#f5efe2', '#2b2b33'], SK = ['#e9b58f', '#c98f66', '#f1c9a5', '#a9714b'], H = ['#ece8e2', '#2a1d16', '#5b3a22', '#c9c4bd', '#8a2f1c'], cs = people.map(() => [C[(R() * 8) | 0], SK[(R() * 4) | 0], H[(R() * 5) | 0]]); info.people = [];
   for (const [g, k] of [[body, 0], [head, 1], [hair, 2], [arm, 1], [arm2, 1]]) info.people.push(...(inst(g, M(), people, (d, p, i) => cs[i][k], false) || []));
-}
-
-function poles(scene, inst, R) {
-  const list = [], seg = [], bulbs = []; for (const r of CITY.roads) { if (r.c === 'highway') continue; let last = null; for (let i = 0; i + 1 < r.p.length; i++) { const [ax, az] = r.p[i], [bx, bz] = r.p[i + 1], l = hyp(bx - ax, bz - az), nx = -(bz - az) / l, nz = (bx - ax) / l; for (let s = 5; s < l; s += 21) { const x0 = ax + (bx - ax) * s / l, z0 = az + (bz - az) * s / l; let t = 0; while (t < 12 && W.distSolid(x0 + nx * t, z0 + nz * t) > .5) t += .25; if (t > 11 || t < 2) { last = null; continue; } const p = [x0 + nx * t, 0, z0 + nz * t, Math.atan2(-nz, nx)]; list.push(p); wire(p, last, 4); let o = 0; while (o < 14 && W.distSolid(x0 - nx * o, z0 - nz * o) > .1) o += .25; if (o < 13 && o > 2) { const q = [x0 - nx * o + (R() - .5) * 7, 0, z0 - nz * o]; wire(p, q, 1 + R() * 4, R() < .4); } last = p; } } }
-  function wire(p, q, n, party) { if (!q) return; const y0 = 7.1, y1 = 5.4 + R() * 2.4; for (let k = 0; k < n; k++) { const sag = .5 + R() * 1.3, oy = R() * .9, f = u => [p[0] + (q[0] - p[0]) * u, y0 + (y1 - y0) * u - oy - sag * 4 * u * (1 - u), p[2] + (q[2] - p[2]) * u]; for (let j = 0; j < 9; j++) { seg.push(...f(j / 9), ...f((j + 1) / 9)); if (party && !k) bulbs.push([...f((j + .5) / 9)]); } } }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(seg, 3)); scene.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: '#1b1917' })));
-  const pg = new THREE.CylinderGeometry(.1, .15, 8, 8); pg.translate(0, 4, 0); inst(pg, new THREE.MeshStandardMaterial({ color: '#6b5139', roughness: 1 }), list); const bx = new THREE.BoxGeometry(.5, .75, .4); bx.translate(.05, 6.2, .2); inst(bx, new THREE.MeshStandardMaterial({ color: '#8d9291', roughness: .6 }), list.filter((_, i) => i % 3 === 0)); const cr = new THREE.BoxGeometry(1.7, .1, .1); cr.translate(0, 7.15, 0); inst(cr, new THREE.MeshStandardMaterial({ color: '#4d3a28', roughness: 1 }), list);
-  const nest = new THREE.TorusKnotGeometry(.3, .035, 60, 4, 3, 7); nest.scale(1, .7, .6); nest.translate(0, 6.9, .1); inst(nest, new THREE.MeshStandardMaterial({ color: '#17161a', roughness: .8 }), list.filter((_, i) => i % 2 === 0), null, false);
-  inst(new THREE.SphereGeometry(.1, 7, 5), new THREE.MeshBasicMaterial({ color: new THREE.Color(3.4, 2.2, .9) }), bulbs.map(b => [b[0], b[1] - .1, b[2]]), null, false);
-}
-
-/** Raised sidewalks with painted kerbs, following the distance field around every block. */
-export const KERB = { d: 1.65, h: .15 };
-/** How far the pavement lifts whatever stands or drives here. */
-export const kerb = (x, z) => KERB.h * clamp((1.95 - W.distSolid(x, z)) / .5, 0, 1);
-function kerbs(scene) {
-  const d = W.solid, V = [], N = [], C = [], U = [], w = W.w, T = KERB.d, y = KERB.h, slab = [.92, .86, .74], tiles = new Map(), blk = [.06, .06, .07], wht = [.95, .93, .86];
-  const get = (x, z) => { const k = Math.floor(x / 90) + ',' + Math.floor(z / 90); let t = tiles.get(k); if (!t) tiles.set(k, (t = { V: [], N: [], C: [], U: [] })); return t; }; void V; void N; void C; void U;
-  for (let iz = 0; iz < W.h - 1; iz++) for (let ix = 0; ix < w - 1; ix++) {
-    const k = iz * w + ix, v = [d[k], d[k + 1], d[k + w + 1], d[k + w]], mn = Math.min(...v), mx = Math.max(...v); if (mn > T || mx < -.6) continue; const X = W.x0 + ix * CELL, Z = W.z0 + iz * CELL, c = [[X, Z], [X + CELL, Z], [X + CELL, Z + CELL], [X, Z + CELL]], poly = [], cut = [], t = get(X, Z);
-    for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; if (v[i] <= T) poly.push(c[i]); if ((v[i] <= T) !== (v[j] <= T)) { const u = (T - v[i]) / (v[j] - v[i]), p = [c[i][0] + (c[j][0] - c[i][0]) * u, c[i][1] + (c[j][1] - c[i][1]) * u]; poly.push(p); cut.push(p); } }
-    for (let i = 2; i < poly.length; i++) for (const p of [poly[0], poly[i], poly[i - 1]]) { t.V.push(p[0], y, p[1]); t.N.push(0, 1, 0); t.C.push(...slab); t.U.push(p[0] / 3, p[1] / 3); }
-    if (cut.length === 2) { let [p, q] = cut; const gx = v[1] + v[2] - v[0] - v[3], gz = v[2] + v[3] - v[0] - v[1], l = hyp(gx, gz) || 1, nx = gx / l, nz = gz / l; if ((q[0] - p[0]) * -nz + (q[1] - p[1]) * nx < 0) [p, q] = [q, p]; const st = Math.floor((X + Z * .7) / 1.4) % 2 === 0 ? blk : wht, A = [p[0], 0, p[1]], Bq = [q[0], 0, q[1]], A1 = [p[0], y, p[1]], B1 = [q[0], y, q[1]], A2 = [p[0] - nx * .2, y + .004, p[1] - nz * .2], B2 = [q[0] - nx * .2, y + .004, q[1] - nz * .2]; for (const [tri, n] of [[[A, A1, Bq, Bq, A1, B1], [nx, 0, nz]], [[A1, A2, B1, B1, A2, B2], [0, 1, 0]]]) for (const p of tri) { t.V.push(...p); t.N.push(...n); t.C.push(...st); t.U.push(0, 0); } }
-  }
-  const G = groundTextures.cache ??= groundTextures(), mat = new THREE.MeshStandardMaterial({ map: G.slab, normalMap: G.slabN, vertexColors: true, roughness: .85, side: THREE.DoubleSide }); for (const t of tiles.values()) { const g = new THREE.BufferGeometry(); for (const [k, a, s] of [['position', t.V, 3], ['normal', t.N, 3], ['color', t.C, 3], ['uv', t.U, 2]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, s)); const m = new THREE.Mesh(g, mat); m.receiveShadow = true; scene.add(m); }
-}
-
-function ground2(scene) {
-  const T = groundTextures.cache ??= groundTextures(), sx = W.w * CELL, sz = W.h * CELL, px = new Uint8Array(W.w * W.h); for (let i = 0; i < px.length; i++) px[i] = clamp((W.solid[i] + 1) / 6 * 255, 0, 255); const sdf = new THREE.DataTexture(px, W.w, W.h, THREE.RedFormat); sdf.magFilter = sdf.minFilter = THREE.LinearFilter; sdf.needsUpdate = true;
-  const [c, g] = canvas(4096, Math.round((4096 * sz) / sx)), k = 4096 / sx, X = p => (p[0] - W.x0) * k, Y = p => (p[1] - W.z0) * k; g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height); g.lineJoin = 'round'; const off = (p, o) => p.map((q, i) => { const a = p[Math.max(0, i - 1)], b = p[Math.min(p.length - 1, i + 1)], l = hyp(b[0] - a[0], b[1] - a[1]) || 1; return [q[0] - (b[1] - a[1]) / l * o, q[1] + (b[0] - a[0]) / l * o]; });
-  const line = (p, wd, col, dash) => { g.strokeStyle = col; g.lineWidth = wd * k; g.setLineDash(dash ? dash.map(d => d * k) : []); g.beginPath(); p.forEach((q, i) => (i ? g.lineTo(X(q), Y(q)) : g.moveTo(X(q), Y(q)))); g.stroke(); }, order = ['lane', 'side', 'main', 'highway'];
-  for (const o of order) for (const r of CITY.roads) if (r.c === o) line(r.p, r.w * 2 + 1.5, o === 'lane' ? '#000' : o === 'highway' ? '#f80000' : '#f00000'); g.globalCompositeOperation = 'lighter'; for (const r of CITY.roads) { if (r.c === 'highway') { for (const s of [-1, 1]) { for (const o of [5.2, 9.4]) line(off(r.p, s * o), .32, '#0f0', [4, 6]); line(off(r.p, s * 1.3), .3, '#0f0'); line(off(r.p, s * 13.6), .3, '#0f0'); } } else if (r.c === 'main') line(r.p, .28, '#0f0', [2.4, 3]); }
-  for (const r of CITY.roads) if (r.c === 'side') for (const e of [0, 1]) { const p = e ? r.p.at(-1) : r.p[0], q = e ? r.p.at(-2) : r.p[1], l = hyp(q[0] - p[0], q[1] - p[1]), ux = (q[0] - p[0]) / l, uz = (q[1] - p[1]) / l; for (let j = -4; j <= 4; j++) { const cx = p[0] + ux * 9.5 - uz * j * .95, cz = p[1] + uz * 9.5 + ux * j * .95; line([[cx - ux * 1.5, cz - uz * 1.5], [cx + ux * 1.5, cz + uz * 1.5]], .5, '#0f0'); } }
-  g.globalCompositeOperation = 'source-over'; for (const s of SHOPS) { g.fillStyle = '#f00000'; g.beginPath(); g.arc(X([s.x]), Y([0, s.z]), 14 * k, 0, 7); g.fill(); } const mask = tex(c, false, false); mask.flipY = false; mask.needsUpdate = true;
-  const mat = new THREE.MeshStandardMaterial({ roughness: .95 }); mat.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { tA: { value: T.asphalt }, nA: { value: T.asphaltN }, tS: { value: T.sett }, nS: { value: T.settN }, uSdf: { value: sdf }, uMask: { value: mask }, uO: { value: new THREE.Vector4(W.x0, W.z0, sx, sz) }, uHole: { value: new THREE.Vector3(POTHOLE.x, POTHOLE.z, POTHOLE.r) } }); s.vertexShader = 'varying vec3 vW;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = position;');
-    s.fragmentShader = 'varying vec3 vW; uniform sampler2D tA,nA,tS,nS,uSdf,uMask; uniform vec4 uO; uniform vec3 uHole; vec3 gN; float gR;\n' + s.fragmentShader.replace('#include <map_fragment>', `
-        vec2 g = (vW.xz - uO.xy) / uO.zw, p = vW.xz; float inb = step(0., g.x) * step(g.x, 1.) * step(0., g.y) * step(g.y, 1.); float d = mix(-1., texture2D(uSdf, g).r * 6. - 1., inb); vec3 m = texture2D(uMask, g).rgb * inb;
-        float macro = texture2D(tA, p * .021).r * 1.5 + texture2D(tS, p * .0071).r * .5; vec3 a = texture2D(tA, p / 6.).rgb, an = texture2D(nA, p / 6.).rgb, q = texture2D(tS, p / 3.).rgb, qn = texture2D(nS, p / 3.).rgb;
-        float patchy = smoothstep(.53, .56, texture2D(tS, floor(p * .23) * .137).r) * .5; a *= 1.12 - patchy * .5; float road = smoothstep(.35, .6, m.r); a = mix(a, vec3(.93, .88, .74), min(1., m.g * 1.7) * smoothstep(.07, .17, a.r));
-        vec3 col = mix(q * vec3(1.1, 1., .88), a, road), nn = mix(qn, an, road); float dirt = 1. - smoothstep(-.25, 0., d); col = mix(col, mix(vec3(.36, .37, .15), vec3(.62, .58, .5), smoothstep(0., 9., -p.y - 30. - max(0., (p.x + 60.) * .62))) * (.55 + a.r * 2.4), dirt);
-        float hd = length(p - uHole.xy) + (a.r - .3) * 1.6; float hole = 1. - smoothstep(uHole.z - .25, uHole.z, hd); col = mix(col, vec3(.045, .038, .03), hole); col *= 1. - .5 * (smoothstep(uHole.z + .5, uHole.z, hd) - hole);
-        float gut = 1. - smoothstep(0., .8, abs(d - 1.75)); col *= (.72 + macro * .62) * (1. - .38 * gut); diffuseColor.rgb *= col; gN = nn; gR = mix(.72, .9, road) - gut * .3;`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(gR, .3, 1.);').replace('#include <normal_fragment_maps>', 'vec3 wn = normalize(vec3((gN.x - .5) * 2., (gN.z - .5) * 2. + .2, (gN.y - .5) * 2.)); normal = normalize((viewMatrix * vec4(wn, 0.)).xyz);'); };
-  const geo = new THREE.PlaneGeometry(1800, 1400); geo.rotateX(-Math.PI / 2); geo.translate(0, 0, 200); const mesh = new THREE.Mesh(geo, mat); mesh.receiveShadow = true; scene.add(mesh);
 }
 
 function jerseyGeo() { const s = new THREE.Shape(); s.moveTo(-.42, 0); s.lineTo(.42, 0); s.lineTo(.42, .14); s.lineTo(.2, .42); s.lineTo(.13, 1.05); s.lineTo(-.13, 1.05); s.lineTo(-.2, .42); s.lineTo(-.42, .14); const g = new THREE.ExtrudeGeometry(s, { depth: 2.32, bevelEnabled: false }); g.translate(0, 0, -1.16); g.rotateY(Math.PI / 2); return g; }

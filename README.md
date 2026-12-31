@@ -45,6 +45,7 @@ Street plan and building outlines © OpenStreetMap contributors, available under
 
 ## How damage works
 
+- `view/street.js` builds the road surface, pavements, poles, cables and litter; it was modelled after photos of Gemmayzeh and Mar Mikhael.
 - `view/frame.js`: each car has a lattice of 275 nodes joined by beams. A crash pushes the true shape of the obstacle (wall, lamp post, other car) into it; beams bend for good and snap when overstretched. All panels are skinned to the lattice.
 - `view/carmodels.js`: `panels()` cuts each body into nose, tail, fenders and quarters and adds a core, radiator and battery behind them; `BREAK` lists when each part falls off.
 - `sim/match.js`: `c.broken` holds breakdowns (radiator, gearbox, steering, exhaust) and `step` applies what they do to the driving. Looks never feed back into the rules.

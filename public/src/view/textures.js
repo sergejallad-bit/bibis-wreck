@@ -41,11 +41,16 @@ export function groundTextures() {
       g.fillStyle = `hsl(${32 + warm},${9 + R() * 7}%,${l}%)`; k.fillStyle = `rgb(${175 + R() * 70 | 0},0,0)`; k.fillStyle = `hsl(0,0%,${62 + R() * 30}%)`; for (const q of [g, k]) { q.beginPath(); q.roundRect(px + dx + 3 + j() * .5, y * s + 3, s - 6, s - 6, 9); q.fill(); } } } }
     stains(g, S, S, 30, .12, 170); speckle(g, S, S, 40000, .16); speckle(k, S, S, 30000, .16); out.sett = tex(c); const t = k.getImageData(0, 0, 1, 1); void t; out.settN = tex(normalFrom(b, 2.6), false);
   }
-  { // limestone sidewalk slabs, 3 m tile
-    const [c, g] = canvas(S, S), [b, k] = canvas(S, S); g.fillStyle = '#6f6656'; g.fillRect(0, 0, S, S); k.fillStyle = '#000'; k.fillRect(0, 0, S, S);
-    const n = 6, s = S / n; for (let y = 0; y < n; y++) for (let x = -1; x < n; x++) { const px = (x + (y % 2) * .5) * s * 1; g.fillStyle = `hsl(${37 + R() * 6},${16 + R() * 8}%,${60 + R() * 9}%)`; k.fillStyle = `hsl(0,0%,${70 + R() * 14}%)`; g.fillRect(px + 2, y * s + 2, s - 4, s - 4); k.fillRect(px + 3, y * s + 3, s - 6, s - 6); if (px + s > S) { g.fillRect(px + 2 - S, y * s + 2, s - 4, s - 4); k.fillRect(px + 3 - S, y * s + 3, s - 6, s - 6); } }
-    stains(g, S, S, 40, .1, 130); speckle(g, S, S, 50000, .14); for (let i = 0; i < 26; i++) { g.fillStyle = 'rgba(30,28,26,.55)'; g.beginPath(); g.arc(R() * S, R() * S, 2 + R() * 4, 0, 7); g.fill(); }
-    out.slab = tex(c); out.slabN = tex(normalFrom(b, 2), false);
+  { // the grey 30 cm cement tiles of every Beirut sidewalk, each with nine little squares; 3 m tile
+    const [c, g] = canvas(S, S), [b, k] = canvas(S, S); g.fillStyle = '#57524a'; g.fillRect(0, 0, S, S); k.fillStyle = '#000'; k.fillRect(0, 0, S, S);
+    const n = 10, s = S / n, q = (s - 3) / 3; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const h = 34 + R() * 10, l = 47 + R() * 13, sat = 5 + R() * 9; for (let i = 0; i < 9; i++) { const X = x * s + 1.5 + (i % 3) * q + 2, Y = y * s + 1.5 + ((i / 3) | 0) * q + 2; g.fillStyle = `hsl(${h},${sat}%,${l + R() * 4}%)`; k.fillStyle = `hsl(0,0%,${70 + R() * 16}%)`; for (const z of [g, k]) { z.beginPath(); z.roundRect(X, Y, q - 4, q - 4, 4); z.fill(); } } }
+    stains(g, S, S, 34, .13, 150); speckle(g, S, S, 50000, .2); for (let i = 0; i < 40; i++) { g.fillStyle = 'rgba(28,26,24,.5)'; g.beginPath(); g.arc(R() * S, R() * S, 2 + R() * 5, 0, 7); g.fill(); } // chewing gum
+    out.slab = tex(c); out.slabN = tex(normalFrom(b, 2.4), false);
+  }
+  { // crazed cracks, white on black; 4 m tile
+    const [c, g] = canvas(S, S); g.fillStyle = '#000'; g.fillRect(0, 0, S, S); const n = 11, s = S / n, P = Array.from({ length: n * n }, (_, i) => [((i % n) + .5 + (R() - .5) * .95) * s, (((i / n) | 0) + .5 + (R() - .5) * .95) * s]), at = (x, y) => { const p = P[((y + n) % n) * n + ((x + n) % n)]; return [p[0] + Math.floor(x / n) * S, p[1] + Math.floor(y / n) * S]; };
+    const seg = (a, b, w) => { const m = [[...a]]; for (let i = 1; i < 6; i++) m.push([a[0] + (b[0] - a[0]) * i / 6 + (R() - .5) * 13, a[1] + (b[1] - a[1]) * i / 6 + (R() - .5) * 13]); m.push(b); g.lineWidth = w; for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) { g.beginPath(); m.forEach((q, i) => (i ? g.lineTo(q[0] + ox, q[1] + oy) : g.moveTo(q[0] + ox, q[1] + oy))); g.stroke(); } };
+    g.strokeStyle = '#fff'; g.lineJoin = 'round'; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { if (R() < .82) seg(at(x, y), at(x + 1, y), 1.5 + R() * 5); if (R() < .82) seg(at(x, y), at(x, y + 1), 1.5 + R() * 5); if (R() < .3) seg(at(x, y), at(x + 1, y + 1), 1 + R() * 2); } out.crack = tex(c, false);
   }
   return out;
 }

@@ -3,7 +3,7 @@
 export const CARS = {
   taxi: {
     name: 'Service, Service!', kind: 'Old taxi', mass: 1550, hl: 2.35, hw: .89, ht: 1.45, base: 2.8,
-    accel: 16, top: 29.5, brake: 22, grip: 15, steer: .58, armor: 1.07, nose: 1.2,
+    accel: 16, top: 29.5, brake: 22, grip: 15, steer: .58, armor: 1.1, nose: 1.2,
     power: 'horn', powerName: 'The Horn', powerText: 'One honk so loud that every car within 14 metres is thrown away from you. Walls do the rest.',
     cooldown: 14, duration: .8, bars: { Speed: 3, Armour: 2, Agility: 4, Punch: 3 },
   },
@@ -21,7 +21,7 @@ export const CARS = {
   },
   bus: {
     name: 'Line Four and a Half', kind: 'Tired old bus', mass: 3600, hl: 3.3, hw: 1.14, ht: 2.75, base: 3.9,
-    accel: 11.5, top: 23.5, brake: 18, grip: 12.5, steer: .6, armor: 1.25, nose: 1.0,
+    accel: 11.5, top: 23.5, brake: 18, grip: 12.5, steer: .6, armor: 1.2, nose: 1.0,
     power: 'smoke', powerName: 'Black Exhaust', powerText: 'For 5 seconds you leave a wall of black smoke. Drivers inside it see nothing and their engines choke.',
     cooldown: 18, duration: 5, bars: { Speed: 1, Armour: 5, Agility: 1, Punch: 4 },
   },

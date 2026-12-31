@@ -1,0 +1,138 @@
+// The street itself, after photos of Gemmayzeh and Mar Mikhael: worn asphalt with repairs, holes and standing water,
+// cracked cement tiles, wooden poles that lean, far too many cables, and everything people drop.
+import * as THREE from 'three';
+import { CITY } from '../data/city.js';
+import { WORLD as W, SHOPS, POTHOLE, RAMPS, LAYOUT, CELL } from '../sim/world.js';
+import { rng, hyp, clamp } from '../sim/util.js';
+import { groundTextures, canvas, tex } from './textures.js';
+
+export const KERB = { d: 1.65, h: .15 };
+/** How far the pavement lifts whatever stands or drives here. */
+export const kerb = (x, z) => KERB.h * clamp((1.95 - W.distSolid(x, z)) / .5, 0, 1);
+
+const Q = rng(4711), streets = CITY.roads.filter(r => r.c !== 'highway');
+/** Walks along every street in steps; f(x, z, along x, along z, half width). */
+function walk(step, f) { for (const r of streets) for (let i = 0; i + 1 < r.p.length; i++) { const [ax, az] = r.p[i], [bx, bz] = r.p[i + 1], l = hyp(bx - ax, bz - az), ux = (bx - ax) / l, uz = (bz - az) / l; for (let s = Q() * step; s < l; s += step * (.6 + Q() * .8)) f(ax + ux * s, az + uz * s, ux, uz, r.w); } }
+/** From the middle of the street sideways until the wall is `d` metres away. */
+function edge(x, z, nx, nz, d) { let t = 0; while (t < 13 && W.distSolid(x + nx * t, z + nz * t) > d) t += .2; return t < 13 && t > .5 ? [x + nx * t, z + nz * t] : null; }
+const dry = (x, z) => RAMPS.every(q => hyp(q.x - x, q.z - z) > 7) && SHOPS.every(s => hyp(s.x - x, s.z - z) > 9);
+
+/** Standing water: long ones in the gutters, round ones where the road sank. */
+export const PUDDLES = [], HOLES = [], PATCHES = [], BROKEN = [];
+walk(13, (x, z, ux, uz, w) => { const s = Q() < .5 ? 1 : -1, nx = -uz * s, nz = ux * s, a = Math.atan2(uz, ux); if (Q() < .7) { const p = edge(x, z, nx, nz, 2.15 + Q() * .4); if (p && dry(...p)) PUDDLES.push({ x: p[0], z: p[1], a, r: 1.2 + Q() * 2.6, k: .3 }); } else { const o = (Q() - .5) * w, X = x + nx * o, Z = z + nz * o; if (dry(X, Z) && W.distSolid(X, Z) > 2.5) PUDDLES.push({ x: X, z: Z, a: a + (Q() - .5), r: .9 + Q() * 1.5, k: .65 }); } });
+walk(17, (x, z, ux, uz, w) => { const o = (Q() - .5) * w * 1.5, X = x - uz * o, Z = z + ux * o; if (W.distSolid(X, Z) > 2.1) HOLES.push({ x: X, z: Z, r: .25 + Q() * .5 }); });
+walk(19, (x, z, ux, uz, w) => { const a = Math.atan2(uz, ux), across = Q() < .4, o = (Q() - .5) * w; PATCHES.push(across ? { x, z, a, l: .7 + Q() * .5, w: w * 2 + 1, k: .8 } : { x: x - uz * o, z: z + ux * o, a: a + (Q() - .5) * .06, l: 2 + Q() * 9, w: .8 + Q() * 1.8, k: .5 + Q() * .5 }); });
+walk(4.5, (x, z, ux, uz) => { const s = Q() < .5 ? 1 : -1, p = edge(x, z, -uz * s, ux * s, .35 + Q() * 1.1); if (p) BROKEN.push({ x: p[0], z: p[1], r: .45 + Q() * 1.25, a: Q() * 6 }); });
+
+/** Soft cloudy noise that repeats without a seam, around .3. */
+let noiseTex; function noise() {
+  if (noiseTex) return noiseTex; const S = 512, v = new Float32Array(S * S), q = rng(31); for (let c = 8, a = 1; c <= 256; c *= 2, a *= .62) { const g = Float32Array.from({ length: c * c }, () => q() - .5), k = c / S, f = t => t * t * (3 - 2 * t); for (let y = 0; y < S; y++) { const Y = y * k | 0, v1 = f(y * k - Y), Y1 = (Y + 1) % c; for (let x = 0; x < S; x++) { const X = x * k | 0, u = f(x * k - X), X1 = (X + 1) % c; v[y * S + x] += a * ((g[Y * c + X] * (1 - u) + g[Y * c + X1] * u) * (1 - v1) + (g[Y1 * c + X] * (1 - u) + g[Y1 * c + X1] * u) * v1); } } }
+  noiseTex = new THREE.DataTexture(Uint8Array.from(v, n => clamp((.3 + n * .36) * 255, 0, 255)), S, S, THREE.RedFormat); noiseTex.wrapS = noiseTex.wrapT = THREE.RepeatWrapping; noiseTex.magFilter = THREE.LinearFilter; noiseTex.minFilter = THREE.LinearMipmapLinearFilter; noiseTex.generateMipmaps = true; noiseTex.needsUpdate = true; return noiseTex;
+}
+
+/** One picture of the whole district. Red: repairs, green: crazed surface, blue: broken through. */
+let wearTex; function wear() {
+  if (wearTex) return wearTex; const sx = W.w * CELL, sz = W.h * CELL, [c, g] = canvas(4096, Math.round(4096 * sz / sx)), k = 4096 / sx; g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height); g.globalCompositeOperation = 'lighter';
+  const soft = (x, z, r, col, a = 1) => { const X = (x - W.x0) * k, Y = (z - W.z0) * k, q = g.createRadialGradient(X, Y, 0, X, Y, r * k); q.addColorStop(0, `rgba(${col},${a})`); q.addColorStop(.55, `rgba(${col},${a * .6})`); q.addColorStop(1, `rgba(${col},0)`); g.fillStyle = q; g.fillRect(X - r * k, Y - r * k, 2 * r * k, 2 * r * k); };
+  for (const p of PATCHES) { g.save(); g.translate((p.x - W.x0) * k, (p.z - W.z0) * k); g.rotate(p.a); g.fillStyle = `rgba(255,0,0,${p.k})`; g.fillRect(-p.l * k / 2, -p.w * k / 2, p.l * k, p.w * k); g.restore(); }
+  walk(11, (x, z, ux, uz, w) => { const o = (Q() - .5) * w * 1.8; soft(x - uz * o, z + ux * o, 1.5 + Q() * 3.5, '0,255,0', .5 + Q() * .5); });
+  for (const h of HOLES) { soft(h.x, h.z, h.r * 1.5, '0,0,255'); soft(h.x, h.z, h.r * 4, '0,255,0', .9); } for (const b of BROKEN) { soft(b.x, b.z, b.r * 1.25, '0,0,255', .95); soft(b.x, b.z, b.r * 3.2, '0,255,0', .95); }
+  wearTex = tex(c, false, false); wearTex.flipY = false; wearTex.needsUpdate = true; return wearTex;
+}
+
+/** Raised sidewalks: small cement tiles, cracked and missing here and there, following the distance field around every block. */
+export function kerbs(scene) {
+  const d = W.solid, w = W.w, T = KERB.d, y = KERB.h, tiles = new Map(), hash = n => { const s = Math.sin(n * 127.1) * 43758.5; return s - Math.floor(s); };
+  const get = (x, z) => { const k = Math.floor(x / 90) + ',' + Math.floor(z / 90); let t = tiles.get(k); if (!t) tiles.set(k, (t = { V: [], N: [], C: [], U: [] })); return t; };
+  for (let iz = 0; iz < W.h - 1; iz++) for (let ix = 0; ix < w - 1; ix++) {
+    const k = iz * w + ix, v = [d[k], d[k + 1], d[k + w + 1], d[k + w]], mn = Math.min(...v), mx = Math.max(...v); if (mn > T || mx < -.6) continue; const X = W.x0 + ix * CELL, Z = W.z0 + iz * CELL, c = [[X, Z], [X + CELL, Z], [X + CELL, Z + CELL], [X, Z + CELL]], poly = [], cut = [], t = get(X, Z);
+    for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; if (v[i] <= T) poly.push(c[i]); if ((v[i] <= T) !== (v[j] <= T)) { const u = (T - v[i]) / (v[j] - v[i]), p = [c[i][0] + (c[j][0] - c[i][0]) * u, c[i][1] + (c[j][1] - c[i][1]) * u]; poly.push(p); cut.push(p); } }
+    for (let i = 2; i < poly.length; i++) for (const p of [poly[0], poly[i], poly[i - 1]]) { t.V.push(p[0], y, p[1]); t.N.push(0, 1, 0); t.C.push(1, 1, 1); t.U.push(p[0] / 3, p[1] / 3); }
+    if (cut.length === 2) { let [p, q] = cut; const gx = v[1] + v[2] - v[0] - v[3], gz = v[2] + v[3] - v[0] - v[1], l = hyp(gx, gz) || 1, nx = gx / l, nz = gz / l; if ((q[0] - p[0]) * -nz + (q[1] - p[1]) * nx < 0) [p, q] = [q, p]; const s = Math.floor((X + Z * .7) / 1.4), painted = hash(Math.floor((X * .6 - Z * .8) / 24)) < .3, f = .72 + hash(s) * .35, st = painted ? (s % 2 === 0 ? [.09, .09, .09] : [.98 * f, .62 * f, .1]) : [1.15 * f, 1.1 * f, 1.02 * f], A = [p[0], 0, p[1]], Bq = [q[0], 0, q[1]], A1 = [p[0], y, p[1]], B1 = [q[0], y, q[1]], A2 = [p[0] - nx * .2, y + .004, p[1] - nz * .2], B2 = [q[0] - nx * .2, y + .004, q[1] - nz * .2]; for (const [tri, n] of [[[A, A1, Bq, Bq, A1, B1], [nx, 0, nz]], [[A1, A2, B1, B1, A2, B2], [0, 1, 0]]]) for (const p of tri) { t.V.push(...p); t.N.push(...n); t.C.push(...st); t.U.push(.019, .981); } }
+  }
+  const G = groundTextures.cache ??= groundTextures(), mat = new THREE.MeshStandardMaterial({ map: G.slab, normalMap: G.slabN, vertexColors: true, roughness: .85, side: THREE.DoubleSide }), sx = w * CELL, sz = W.h * CELL;
+  mat.onBeforeCompile = s => { Object.assign(s.uniforms, { tW: { value: wear() }, tC: { value: G.crack }, tN: { value: noise() }, tA: { value: G.asphalt }, uO: { value: new THREE.Vector4(W.x0, W.z0, sx, sz) } }); s.vertexShader = 'varying vec3 vW;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = position;');
+    s.fragmentShader = 'varying vec3 vW; uniform sampler2D tW,tC,tA,tN; uniform vec4 uO; float gB; float N(vec2 q) { return texture2D(tN, q * .5).r; }\n' + s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      vec3 wr = texture2D(tW, (vW.xz - uO.xy) / uO.zw).rgb; float n1 = N(vW.xz * .11), n2 = N(vW.xz * .023 + .3), cr = texture2D(tC, vW.xz / 2.3).r;
+      float tl = N(floor(vW.xz / .3) * .173); gB = smoothstep(.34, .4, wr.b + (tl - .3) * 1.6 + (n1 - .3) * .5); // whole tiles go missing, not circles
+      diffuseColor.rgb *= .5 + n1 * 1.7 + (n2 - .3) * 1.8; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.03, .028, .025), min(1., cr * 1.6) * smoothstep(.04, .3, wr.g + (n2 - .3) * 1.6) * .8);
+      vec3 earth = vec3(.27, .2, .125) * (.35 + n1 * 2.1); earth = mix(earth, vec3(.42, .39, .34), step(.62, texture2D(tC, vW.xz * 1.7).g) * .5); diffuseColor.rgb = mix(diffuseColor.rgb, earth, gB); diffuseColor.rgb *= 1. - .4 * smoothstep(.3, .42, wr.b) * (1. - gB);`)
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(mix(normal, nonPerturbedNormal + (n1 - .3) * .9, gB * .8));'); };
+  for (const t of tiles.values()) { const g = new THREE.BufferGeometry(); for (const [k, a, s] of [['position', t.V, 3], ['normal', t.N, 3], ['color', t.C, 3], ['uv', t.U, 2]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, s)); const m = new THREE.Mesh(g, mat); m.receiveShadow = true; scene.add(m); }
+}
+
+export function ground2(scene) {
+  const T = groundTextures.cache ??= groundTextures(), sx = W.w * CELL, sz = W.h * CELL, px = new Uint8Array(W.w * W.h); for (let i = 0; i < px.length; i++) px[i] = clamp((W.solid[i] + 1) / 6 * 255, 0, 255); const sdf = new THREE.DataTexture(px, W.w, W.h, THREE.RedFormat); sdf.magFilter = sdf.minFilter = THREE.LinearFilter; sdf.needsUpdate = true;
+  const [c, g] = canvas(4096, Math.round((4096 * sz) / sx)), k = 4096 / sx, X = p => (p[0] - W.x0) * k, Y = p => (p[1] - W.z0) * k; g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height); g.lineJoin = 'round'; const off = (p, o) => p.map((q, i) => { const a = p[Math.max(0, i - 1)], b = p[Math.min(p.length - 1, i + 1)], l = hyp(b[0] - a[0], b[1] - a[1]) || 1; return [q[0] - (b[1] - a[1]) / l * o, q[1] + (b[0] - a[0]) / l * o]; });
+  const line = (p, wd, col, dash) => { g.strokeStyle = col; g.lineWidth = wd * k; g.setLineDash(dash ? dash.map(d => d * k) : []); g.beginPath(); p.forEach((q, i) => (i ? g.lineTo(X(q), Y(q)) : g.moveTo(X(q), Y(q)))); g.stroke(); }, order = ['lane', 'side', 'main', 'highway'];
+  for (const o of order) for (const r of CITY.roads) if (r.c === o) line(r.p, r.w * 2 + 1.5, o === 'lane' ? '#000' : o === 'highway' ? '#f80000' : '#f00000'); g.globalCompositeOperation = 'lighter'; for (const r of CITY.roads) { if (r.c === 'highway') { for (const s of [-1, 1]) { for (const o of [5.2, 9.4]) line(off(r.p, s * o), .32, '#0f0', [4, 6]); line(off(r.p, s * 1.3), .3, '#0f0'); line(off(r.p, s * 13.6), .3, '#0f0'); } } else if (r.c === 'main') line(r.p, .28, '#0f0', [2.4, 3]); }
+  for (const r of CITY.roads) if (r.c === 'side') for (const e of [0, 1]) { const p = e ? r.p.at(-1) : r.p[0], q = e ? r.p.at(-2) : r.p[1], l = hyp(q[0] - p[0], q[1] - p[1]), ux = (q[0] - p[0]) / l, uz = (q[1] - p[1]) / l; for (let j = -4; j <= 4; j++) { const cx = p[0] + ux * 9.5 - uz * j * .95, cz = p[1] + uz * 9.5 + ux * j * .95; line([[cx - ux * 1.5, cz - uz * 1.5], [cx + ux * 1.5, cz + uz * 1.5]], .5, '#0f0'); } }
+  g.setLineDash([]); g.globalCompositeOperation = 'source-over'; for (const s of SHOPS) { g.fillStyle = '#f00000'; g.beginPath(); g.arc(X([s.x]), Y([0, s.z]), 14 * k, 0, 7); g.fill(); }
+  g.globalCompositeOperation = 'lighter'; for (const p of PUDDLES) for (let i = 0; i < 4; i++) { g.save(); g.translate(X([p.x + Math.cos(p.a) * (i - 1.5) * p.r * .45]), Y([0, p.z + Math.sin(p.a) * (i - 1.5) * p.r * .45])); g.rotate(p.a); g.scale(1, p.k * (.7 + ((i * 37) % 10) * .06)); const r = p.r * .75 * k, q = g.createRadialGradient(0, 0, 0, 0, 0, r); q.addColorStop(0, 'rgba(0,0,255,.75)'); q.addColorStop(.6, 'rgba(0,0,255,.4)'); q.addColorStop(1, 'rgba(0,0,255,0)'); g.fillStyle = q; g.fillRect(-r, -r, 2 * r, 2 * r); g.restore(); }
+  g.globalCompositeOperation = 'source-over'; const mask = tex(c, false, false); mask.flipY = false; mask.needsUpdate = true;
+  const mat = new THREE.MeshStandardMaterial({ roughness: .95 }); mat.onBeforeCompile = s => {
+    Object.assign(s.uniforms, { tA: { value: T.asphalt }, nA: { value: T.asphaltN }, tS: { value: T.sett }, nS: { value: T.settN }, tC: { value: T.crack }, tN: { value: noise() }, tW: { value: wear() }, uSdf: { value: sdf }, uMask: { value: mask }, uO: { value: new THREE.Vector4(W.x0, W.z0, sx, sz) }, uHole: { value: new THREE.Vector3(POTHOLE.x, POTHOLE.z, POTHOLE.r) } }); s.vertexShader = 'varying vec3 vW;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = position;');
+    s.fragmentShader = 'varying vec3 vW; uniform sampler2D tN,tA,nA,tS,nS,tC,tW,uSdf,uMask; uniform vec4 uO; uniform vec3 uHole; vec3 gN; float gR, gM; float N(vec2 q) { return texture2D(tN, q * .5).r; }\n' + s.fragmentShader.replace('#include <map_fragment>', `
+        vec2 g = (vW.xz - uO.xy) / uO.zw, p = vW.xz; float inb = step(0., g.x) * step(g.x, 1.) * step(0., g.y) * step(g.y, 1.); float d = mix(-1., texture2D(uSdf, g).r * 6. - 1., inb); vec3 m = texture2D(uMask, g).rgb * inb, wr = texture2D(tW, g).rgb * inb;
+        float macro = texture2D(tA, p * .021).r * 1.5 + texture2D(tS, p * .0071).r * .5; vec3 a = texture2D(tA, p / 6.).rgb, an = texture2D(nA, p / 6.).rgb, q = texture2D(tS, p / 3.).rgb, qn = texture2D(nS, p / 3.).rgb;
+        float n1 = N(p * .13), n2 = N(p * .031 + .4), cr = texture2D(tC, p / 3.1).r, road = 1.;
+        a = a * 1.45 + .03; a *= 1. - .42 * smoothstep(.31, .4, N(p * .057 + .17)) - .25 * smoothstep(.3, .36, N(vec2(p.x * .4 + p.y * .11, p.y * .09))); a *= mix(vec3(1.), vec3(.5, .5, .53), smoothstep(.2, .3, wr.r)); float seam = smoothstep(.12, .3, wr.r) * (1. - smoothstep(.3, .5, wr.r)); a *= 1. - seam * .5; // repairs on repairs
+        a = mix(a, vec3(.035, .033, .03), cr * smoothstep(.08, .45, wr.g + (n2 - .3) * 1.6) * .92); a = mix(a, vec3(.93, .88, .74) * (.5 + n1), min(1., m.g * 1.7) * smoothstep(.02, .12, a.r) * smoothstep(.16, .3, n1 * .6 + n2 * .5) * .8);
+        vec3 col = mix(q * vec3(1.1, 1., .88), a, road), nn = mix(qn, an, road); float dirt = 1. - smoothstep(-.25, 0., d); col = mix(col, mix(vec3(.36, .37, .15), vec3(.62, .58, .5), smoothstep(0., 9., -p.y - 30. - max(0., (p.x + 60.) * .62))) * (.55 + a.r * 2.), dirt);
+        float open = smoothstep(.4, .52, wr.b + (n1 - .3)); col = mix(col, vec3(.105, .08, .056) * (.3 + a.r * 6.), open); col *= 1. - .45 * smoothstep(.22, .4, wr.b) * (1. - open); // potholes show the gravel underneath
+        float hd = length(p - uHole.xy) + (texture2D(tA, p / 6.).r - .3) * 1.6; float hole = 1. - smoothstep(uHole.z - .25, uHole.z, hd); col = mix(col, vec3(.045, .038, .03), hole); col *= 1. - .5 * (smoothstep(uHole.z + .5, uHole.z, hd) - hole);
+        float gut = 1. - smoothstep(0., .9, abs(d - 1.75)); col *= (.72 + macro * .62) * (1. - .3 * gut); float dust = (1. - smoothstep(1.7, 3.6, d + (n1 - .3) * 5.)) * (1. - dirt); col = mix(col, vec3(.31, .25, .17) * (.6 + n1 * 1.2), dust * .62);
+        float wet = smoothstep(.1, .34, m.b + (n1 - .3) * .7), pud = smoothstep(.4, .47, m.b + (n1 - .3) * .8 + (n2 - .3) * .5); col *= 1. - .5 * wet; col = mix(col, vec3(.1, .098, .09), pud);
+        diffuseColor.rgb *= col; gN = mix(nn, vec3(.5, .5, 1.), pud * .985); gR = mix(mix(mix(.72, .92, road), .42, wet), .035, pud); gM = pud * .42;`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(gR, .03, 1.);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = gM;').replace('#include <normal_fragment_maps>', 'vec3 wn = normalize(vec3((gN.x - .5) * 2., (gN.z - .5) * 2. + .2, (gN.y - .5) * 2.)); normal = normalize((viewMatrix * vec4(wn, 0.)).xyz);'); };
+  const geo = new THREE.PlaneGeometry(1800, 1400); geo.rotateX(-Math.PI / 2); geo.translate(0, 0, 200); const mesh = new THREE.Mesh(geo, mat); mesh.receiveShadow = true; scene.add(mesh);
+}
+
+/** Cables with a real thickness: three-sided tubes, collected in tiles. */
+class Cables {
+  constructor() { this.t = new Map(); }
+  run(a, b, sag, r, n = 8) {
+    const k = Math.floor(a[0] / 90) + ',' + Math.floor(a[2] / 90); let t = this.t.get(k); if (!t) this.t.set(k, (t = { p: [], n: [], i: [] })); const dx = b[0] - a[0], dz = b[2] - a[2], l = hyp(dx, dz) || 1, sx = -dz / l, sz = dx / l, k0 = t.p.length / 3;
+    for (let j = 0; j <= n; j++) { const u = j / n, x = a[0] + dx * u, y = a[1] + (b[1] - a[1]) * u - sag * 4 * u * (1 - u), z = a[2] + dz * u; for (let e = 0; e < 3; e++) { const q = e * 2.094 + .5, c = Math.cos(q), s = Math.sin(q); t.p.push(x + sx * c * r, y + s * r, z + sz * c * r); t.n.push(sx * c, s, sz * c); } if (j) for (let e = 0; e < 3; e++) { const A = k0 + (j - 1) * 3 + e, B = k0 + (j - 1) * 3 + (e + 1) % 3; t.i.push(A, B, A + 3, B, B + 3, A + 3); } }
+  }
+  build(scene) { const m = new THREE.MeshStandardMaterial({ color: '#0a0908', roughness: .9, side: THREE.DoubleSide }); for (const t of this.t.values()) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(t.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(t.n, 3)); g.setIndex(t.i); const q = new THREE.Mesh(g, m); q.castShadow = true; q.matrixAutoUpdate = false; scene.add(q); } }
+}
+
+/** Wooden poles on both sides, none quite straight, and every neighbour's private cable to the generator. */
+export function poles(scene, inst, R) {
+  const list = [], bulbs = [], C = new Cables(), top = p => [p[0] + p.tx * p.h, p.h - .35, p[2] + p.tz * p.h];
+  for (const r of streets) {
+    const last = {}; for (let i = 0; i + 1 < r.p.length; i++) {
+      const [ax, az] = r.p[i], [bx, bz] = r.p[i + 1], l = hyp(bx - ax, bz - az), nx = -(bz - az) / l, nz = (bx - ax) / l;
+      for (let s = 5; s < l; s += 19) {
+        const pair = []; for (const e of [1, -1]) { const s1 = s + (e < 0 ? 7 : 0), p0 = edge(ax + (bx - ax) * s1 / l, az + (bz - az) * s1 / l, nx * e, nz * e, e > 0 ? .55 : .5); if (!p0 || s1 > l + 3 || !dry(...p0) || (e < 0 && R() < .3)) { last[e] = null; continue; }
+          const p = [p0[0], 0, p0[1], Math.atan2(-nz * e, nx * e)]; p.h = 7.6 + R() * 1.1; p.tx = (R() - .5) * .11 - nx * e * .02; p.tz = (R() - .5) * .11 - nz * e * .02; list.push(p); pair.push(p);
+          if (last[e] && hyp(last[e][0] - p[0], last[e][2] - p[2]) < 40) { const a = top(last[e]), b = top(p); for (let k = 0; k < 6; k++) { const o = (k - 2.5) * .16, dy = R() * .9; C.run([a[0] + nx * o, a[1] - dy, a[2] + nz * o], [b[0] + nx * o, b[1] - dy, b[2] + nz * o], .35 + R() * .8, k ? .014 + R() * .012 : .045); } } last[e] = p; }
+        const wall = (p, e) => { const j = (R() - .5) * 16, w = edge(p[0] + (bx - ax) / l * j + nx * e * 1.5, p[2] + (bz - az) / l * j + nz * e * 1.5, nx * e, nz * e, .12); return w && [w[0], 3.9 + R() * 3.6, w[1]]; };
+        for (const p of pair) { const e = p === pair[0] && pair.length > 1 || pair.length === 1 ? 1 : -1, a = top(p), o = pair.find(q => q !== p); if (o && e > 0) { const b = top(o); for (let k = 0; k < 4; k++) C.run([a[0], a[1] - R() * 1.1, a[2]], [b[0], b[1] - R() * 1.3, b[2]], .4 + R() * 1.1, k ? .014 + R() * .014 : .04, 9); }
+          const side = hyp(p[0] - ax - (p[0] - ax), 0) + 1 && ((p[0] - ax) * nx + (p[2] - az) * nz > 0 ? -1 : 1); for (let k = 0, m = 3 + R() * 4; k < m; k++) { const w = wall(p, side); if (!w) continue; const q = [a[0], a[1] - R() * 1.4, a[2]], sag = .3 + R() * 1.3; C.run(q, w, sag, k ? .011 + R() * .014 : .035, 9); if (!k && R() < .25) for (let j = 1; j < 12; j++) { const u = j / 12; bulbs.push([q[0] + (w[0] - q[0]) * u, q[1] + (w[1] - q[1]) * u - sag * 4 * u * (1 - u) - .1, q[2] + (w[2] - q[2]) * u]); } }
+          for (let k = 0; k < 3; k++) { const j = (R() - .5) * 1.6; C.run([a[0], a[1] - .3 - R(), a[2]], [a[0] + (bx - ax) / l * j, a[1] - 1.4 - R() * 2, a[2] + (bz - az) / l * j], -.15 + R() * .5, .013, 5); } }
+      } } }
+  C.build(scene); const wood = (d, p) => { d.rotation.order = 'YXZ'; d.scale.y = p.h / 8; d.rotation.set(0, p[3], 0); const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(p.tx, 1, p.tz).normalize()); d.quaternion.premultiply(q); };
+  const pg = new THREE.CylinderGeometry(.105, .165, 8, 9); pg.translate(0, 4, 0); inst(pg, new THREE.MeshStandardMaterial({ roughness: 1 }), list, (d, p, i) => { wood(d, p); return ['#6f5138', '#5d4735', '#7c5f43', '#64513f'][i % 4]; });
+  const at = (geo, col, L, rough = .7) => inst(geo, new THREE.MeshStandardMaterial({ color: col, roughness: rough }), L, wood); for (const y of [7.25, 6.75]) { const cr = new THREE.BoxGeometry(1.7, .1, .1); cr.translate(0, y, 0); at(cr, '#4d3a28', list, 1); }
+  for (const x of [-.75, -.4, .4, .75]) { const g = new THREE.CylinderGeometry(.04, .06, .16, 6); g.translate(x, 7.38, 0); at(g, '#d9d4c4', list, .3); } const bx = new THREE.BoxGeometry(.5, .75, .4); bx.translate(.05, 5.9, .24); at(bx, '#8d9291', list.filter((_, i) => i % 3 === 0)); const mb = new THREE.BoxGeometry(.34, .44, .2); mb.translate(0, 1.7, .2); at(mb, '#a7a294', list.filter((_, i) => i % 2 === 1)); const tr = new THREE.CylinderGeometry(.4, .4, 1.05, 12); tr.translate(0, 5.9, -.55); at(tr, '#7d8583', list.filter((_, i) => i % 9 === 4));
+  const nest = new THREE.TorusKnotGeometry(.32, .03, 70, 4, 3, 7); nest.scale(1, .75, .7); nest.translate(0, 6.5, .1); inst(nest, new THREE.MeshStandardMaterial({ color: '#15130f', roughness: .8 }), list.filter((_, i) => i % 5 < 3), null, false); const paper = new THREE.PlaneGeometry(.26, .36); paper.translate(0, 1.5, .175); inst(paper, new THREE.MeshStandardMaterial({ roughness: 1 }), list, (d, p, i) => ['#e9e2cf', '#d8cfb4', '#c9d4d8', '#e2b7a0'][i % 4], false);
+  inst(new THREE.SphereGeometry(.1, 7, 5), new THREE.MeshBasicMaterial({ color: new THREE.Color(3.4, 2.2, .9) }), bulbs, null, false);
+}
+
+/** Loose tiles, rubble, litter, weeds and manholes. Nothing here stops a car. */
+export function streetLife(inst) {
+  const R = rng(99), std = o => new THREE.MeshStandardMaterial({ roughness: .95, ...o }), slabs = [], rubble = [], scraps = [], cans = [], weeds = [], lids = [], y = (x, z) => kerb(x, z) + .012;
+  for (const b of BROKEN) { for (let i = 0; i < 2 + b.r * 4; i++) { const a = R() * 6.3, q = b.r * (.4 + R() * .9), x = b.x + Math.cos(a) * q, z = b.z + Math.sin(a) * q; (i % 2 ? rubble : slabs).push([x, y(x, z), z, R() * 6]); } if (R() < .45) weeds.push([b.x, y(b.x, b.z), b.z, R() * 6]); }
+  for (const h of HOLES) for (let i = 0; i < 5; i++) { const a = R() * 6.3, x = h.x + Math.cos(a) * h.r * 1.5, z = h.z + Math.sin(a) * h.r * 1.5; rubble.push([x, y(x, z), z, R() * 6]); }
+  const drop = (x, z, n, r) => { for (let i = 0; i < n; i++) { const a = R() * 6.3, q = r * Math.sqrt(R()), X = x + Math.cos(a) * q, Z = z + Math.sin(a) * q; if (W.distSolid(X, Z) > .15) (R() < .2 ? cans : scraps).push([X, y(X, Z), Z, R() * 6]); } };
+  for (const p of LAYOUT.props) if (p.t === 'dump') drop(p.x, p.z, 16, 3); else if (p.t === 'bags' || p.t === 'sofa') drop(p.x, p.z, 7, 1.8);
+  walk(2.2, (x, z, ux, uz) => { for (const s of [1, -1]) if (R() < .75) { const p = edge(x, z, -uz * s, ux * s, 1.72 + R() * .5); if (p) drop(p[0], p[1], 2 + R() * 3, .5); } }); walk(9, (x, z, ux, uz) => { const s = R() < .5 ? 1 : -1, p = edge(x, z, -uz * s, ux * s, R() < .6 ? .08 : 1.7); if (p) weeds.push([p[0], y(...p), p[1], R() * 6]); }); walk(31, (x, z, ux, uz, w) => { const o = (R() - .5) * w; lids.push([x - uz * o, .012, z + ux * o, R() * 6]); });
+  inst(new THREE.BoxGeometry(.29, .045, .29), std({}), slabs, d => { d.rotation.set((R() - .5) * .9, R() * 6, (R() - .5) * .9); d.position.y += .05; d.scale.set(R() < .4 ? .5 : 1, 1, 1); return ['#8d877b', '#9c9484', '#7b766c'][(R() * 3) | 0]; }, true, 70);
+  inst(new THREE.DodecahedronGeometry(.07), std({}), rubble, d => { d.scale.set(.5 + R() * 1.2, .5 + R() * .6, .5 + R() * 1.2); return ['#8a8275', '#6d665c', '#a1947f'][(R() * 3) | 0]; }, false, 60);
+  const sg = new THREE.PlaneGeometry(.2, .15, 2, 1); sg.rotateX(-Math.PI / 2); sg.attributes.position.setY(1, .05); sg.attributes.position.setY(4, .04); sg.computeVertexNormals(); inst(sg, std({ side: THREE.DoubleSide }), scraps, d => { d.scale.setScalar(.35 + R() * .8); d.position.y += .005; return ['#efe9dc', '#d8cfb8', '#c8a15a', '#8b6b34', '#7c8a3c', '#b4452f', '#4f86b5', '#f4f1ea', '#9a7a3e'][(R() * 9) | 0]; }, false, 60);
+  const cg = new THREE.CylinderGeometry(.035, .035, .15, 7); cg.rotateZ(Math.PI / 2); cg.translate(0, .035, 0); inst(cg, std({ roughness: .4 }), cans, d => { d.scale.setScalar(.9 + R() * .6); return ['#c8342a', '#2f6fc0', '#dfe6ea', '#3f8f4f', '#e8b71d'][(R() * 5) | 0]; }, false, 60);
+  const wg = new THREE.BufferGeometry(); { const v = []; for (let i = 0; i < 11; i++) { const a = i * 2.4, l = .1 + (i % 4) * .05, c = Math.cos(a), q = Math.sin(a); v.push(c * .03 - q * .014, 0, q * .03 + c * .014, c * .03 + q * .014, 0, q * .03 - c * .014, c * l, .13 + (i % 3) * .07, q * l); } wg.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); wg.setAttribute('normal', new THREE.Float32BufferAttribute(v.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); } inst(wg, std({ side: THREE.DoubleSide }), weeds, d => { d.scale.set(.6 + R(), .5 + R() * 1.1, .6 + R()); return ['#6d8c3a', '#86963f', '#557a35'][(R() * 3) | 0]; }, false, 70);
+  const lid = new THREE.CylinderGeometry(.34, .36, .02, 18); inst(lid, std({ color: '#3a3733', roughness: .6, metalness: .5 }), lids.filter(p => W.distSolid(p[0], p[2]) > 2), null, false, 90);
+}
