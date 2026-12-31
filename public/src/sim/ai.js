@@ -1,0 +1,94 @@
+// Computer drivers. They only read the match state and return the same inputs a person would give.
+import { clamp, hyp, wrap } from './util.js';
+import { WORLD as W, SHOP } from './world.js';
+import { fwd, speed } from './physics.js';
+
+export const DRIVERS = [
+  { name: 'Abu Shortcut', trait: 'hunter', skill: .97, greed: .25, fear: .22, says: { hit: ['I know a shortcut. Through you.', 'Yalla, move!'], hurt: ['That was the good door!'], kill: ['Traffic solved.'] } },
+  { name: 'Tante Loulou', trait: 'grudge', skill: .9, greed: .45, fear: .3, says: { hit: ['I am telling your mother.', 'Eat something, you look thin!'], hurt: ['I will remember this. I remember everything.'], kill: ['Sahtein, habibi.'] } },
+  { name: 'Engineer Fadi', trait: 'planner', skill: .94, greed: .7, fear: .5, says: { hit: ['I calculated that.', 'I am an engineer, by the way.'], hurt: ['Structurally, this is fine.'], kill: ['As per my design.'] } },
+  { name: 'Ziad Knows-a-Guy', trait: 'coward', skill: .92, greed: .9, fear: .62, says: { hit: ['I know a guy who can fix that.', 'It was my cousin driving.'], hurt: ['Do you know who I know?!'], kill: ['I know a guy. He knew you.'] } },
+  { name: 'Cousin Toufic', trait: 'hunter', skill: .86, greed: .35, fear: .12, says: { hit: ['Relax, I have no licence.', 'My horn is broken, sorry!'], hurt: ['It is a rental!'], kill: ['Was that a red light?'] } },
+  { name: 'Madame Colette', trait: 'grudge', skill: .95, greed: .3, fear: .35, says: { hit: ['Pardon, chéri.', 'I have a hair appointment!'], hurt: ['My nails!'], kill: ['Bonjour, ça va, bye.'] } },
+  { name: 'Generator Georges', trait: 'planner', skill: .9, greed: .8, fear: .4, says: { hit: ['Five amps of pain!', 'Your subscription has expired.'], hurt: ['Power cut!'], kill: ['Lights out.'] } },
+];
+
+export function makeBrain(i) { return { who: DRIVERS[i % DRIVERS.length], goal: null, target: null, path: null, pi: 0, think: 0, stuck: 0, back: 0, backSteer: 0, mode: 'hunt', loop: 0 }; }
+
+function chooseTarget(m, c) {
+  let best = null, bs = -1e9; const { who } = c.brain;
+  for (const o of m.cars) {
+    if (o === c || o.dead) continue;
+    const d = hyp(o.b.x - c.b.x, o.b.z - c.b.z), chasers = m.cars.filter(q => q !== c && !q.dead && q.brain && q.brain.target === o.id).length;
+    let s = -d * .55 - chasers * 34 + (1 - o.hp / 100) * 26;
+    if (c.lastHitBy === o.id && m.t - c.lastHitT < 14) s += who.trait === 'grudge' ? 70 : 22;
+    if (who.trait === 'planner') s += (1 - o.hp / 100) * 40; if (who.trait === 'coward') s += (c.hp - o.hp) * .5;
+    if (c.brain.target === o.id) s += 14; if (o.repairing) s += 25; if (s > bs) { bs = s; best = o; }
+  }
+  return best;
+}
+
+function think(m, c) {
+  const br = c.brain, w = br.who, b = c.b; br.think = .42 + m.R() * .25;
+  const t = chooseTarget(m, c); br.target = t ? t.id : null;
+  const price = m.price(c), shopFree = m.shop.ready <= m.t && (!m.shop.user || m.shop.user === c.id);
+  if (c.repairing && c.hp < 97) { br.mode = 'repair'; return; }
+  if (c.hp < w.fear * 100 && c.tokens >= price && shopFree) { br.mode = 'repair'; br.goal = [SHOP.x, SHOP.z]; }
+  else {
+    let coin = null, cd = 1e9;
+    for (const k of m.coins) if (k.on) { const d = hyp(k.x - b.x, k.z - b.z); if (d < cd) { cd = d; coin = k; } }
+    const hungry = c.hp < 60 && c.tokens < price, td = t ? hyp(t.b.x - b.x, t.b.z - b.z) : 1e9;
+    if (coin && cd < (hungry ? 90 : 10 + w.greed * 24) && td > (hungry ? 0 : 16)) { br.mode = 'coin'; br.goal = [coin.x, coin.z]; }
+    else if (t) { br.mode = 'hunt'; const lead = clamp(td / 32, 0, 1.1); br.goal = [t.b.x + t.b.vx * lead, t.b.z + t.b.vz * lead]; if (W.dist(...br.goal) < 1) br.goal = [t.b.x, t.b.z]; }
+  }
+  if (br.goal) { br.path = W.path(b.x, b.z, br.goal[0], br.goal[1], m.blockers); br.pi = 0; }
+}
+
+export function aiInput(m, c, dt) {
+  const br = c.brain, b = c.b, inp = { throttle: 0, steer: 0, hand: 0, power: 0 }, v = speed(b), [fx, fz] = fwd(b);
+  br.think -= dt; if (br.think <= 0) think(m, c);
+  if (c.lured) br.goal = [c.lured.b.x, c.lured.b.z];
+  let gx = b.x + fx * 10, gz = b.z + fz * 10; const t = br.target && m.byId[br.target];
+  const direct = c.lured || (br.mode === 'hunt' && t && hyp(t.b.x - b.x, t.b.z - b.z) < 34 ? t : null);
+  let ram = false;
+  if (direct && W.clear(b.x, b.z, direct.b.x, direct.b.z, 1.15)) {
+    const d = hyp(direct.b.x - b.x, direct.b.z - b.z), lead = clamp(d / Math.max(14, v + 6), 0, .9);
+    gx = direct.b.x + direct.b.vx * lead; gz = direct.b.z + direct.b.vz * lead; ram = true;
+    if (W.dist(gx, gz) < .8) { gx = direct.b.x; gz = direct.b.z; }
+  } else if (br.path && br.path.length) {
+    let far = Math.min(br.pi, br.path.length - 1);
+    for (let i = far; i < Math.min(br.path.length, br.pi + 16); i++) { if (W.clear(b.x, b.z, br.path[i][0], br.path[i][1], 1.25)) far = i; else if (i > far + 3) break; }
+    br.pi = far; [gx, gz] = br.path[far];
+    if (far === br.path.length - 1 && br.goal && br.mode !== 'hunt') [gx, gz] = br.goal;
+  }
+  const dist = hyp(gx - b.x, gz - b.z), err = wrap(Math.atan2(gz - b.z, gx - b.x) - b.h);
+  // After a crash, take a run-up instead of pushing noses.
+  if (br.back > 0) {
+    br.back -= dt; inp.throttle = -1; inp.steer = br.backSteer;
+    if (W.dist(b.x - fx * (b.spec.hl + 1.2), b.z - fz * (b.spec.hl + 1.2)) < .7) br.back = 0;
+    return finish(m, c, inp, t);
+  }
+  if (br.mode === 'repair' && !c.lured) {
+    const sd = hyp(SHOP.x - b.x, SHOP.z - b.z);
+    if (sd < 3) { inp.throttle = v > 1 ? -Math.sign(b.vx * fx + b.vz * fz) : 0; return finish(m, c, inp, t); }
+    if (sd < 17 && v > 7) { inp.steer = clamp(err * 2.4, -1, 1); inp.throttle = -.8; return finish(m, c, inp, t); }
+  }
+  inp.steer = clamp(err * 2.3 - b.w * .12, -1, 1);
+  const ae = Math.abs(err), corner = clamp(ram ? 40 : 7 + dist * .95, 8, 40) * (ae > .5 ? .55 : 1);
+  inp.throttle = v > corner && !ram ? -.7 : br.who.skill;
+  if (ae > 1.1 && v > 9) { inp.hand = ae > 1.5 ? 1 : 0; inp.throttle = ae > 1.7 ? -.4 : .5; }
+  if (ae > 2.2 && v < 7 && dist < 16) { br.back = .75; br.backSteer = -Math.sign(err); }
+  if (hyp(b.x - (br.ax ?? 1e9), b.z - br.az) > 3 || c.repairing) { br.ax = b.x; br.az = b.z; br.at = m.t; } else if (m.t - br.at > 5) { inp.reset = 1; br.at = m.t; }
+  // Stuck against something?
+  br.stuck = v < 1.6 && !c.repairing && b.roof <= 0 ? br.stuck + dt : Math.max(0, br.stuck - dt * 2);
+  if (br.stuck > .55) { br.stuck = 0; br.back = .7 + m.R() * .8; br.backSteer = ram ? (m.R() - .5) : -Math.sign(err || 1); }
+  return finish(m, c, inp, t);
+}
+
+function finish(m, c, inp, t) {
+  if (c.charge >= 1 && !c.active && t && !c.repairing) {
+    const d = hyp(t.b.x - c.b.x, t.b.z - c.b.z), p = c.spec.power;
+    if ((p === 'jingle' && d < 26 && speed(c.b) > 6) || (p === 'hook' && d < 13 && W.clear(c.b.x, c.b.z, t.b.x, t.b.z, .3)) || (p === 'swap' && d < 22 && speed(t.b) > 7)) if (m.R() < .03) inp.power = 1;
+  }
+  return inp;
+}

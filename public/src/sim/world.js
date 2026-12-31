@@ -1,0 +1,198 @@
+// The static world: a signed distance field over the real street plan, used for collisions,
+// path finding, prop placement, the minimap and the ground shader.
+import { CITY } from '../data/city.js';
+import { clamp, hyp, rng } from './util.js';
+
+export const CELL = 0.5, NAV = 2;
+export const CLOCK = { x: -3.3, z: -9, r: 5.2 };      // the clock tower's base in the square
+export const SHOP = { x: -50, z: -127, r: 5.5, h: 0.28 }; // drive-in repair shop on the small plaza
+
+function insidePoly(p, x, z) {
+  let c = false;
+  for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
+    const a = p[i], b = p[j];
+    if ((a[1] > z) !== (b[1] > z) && x < ((b[0] - a[0]) * (z - a[1])) / (b[1] - a[1]) + a[0]) c = !c;
+  }
+  return c;
+}
+function segDist(x, z, a, b) {
+  const dx = b[0] - a[0], dz = b[1] - a[1], l = dx * dx + dz * dz || 1e-9;
+  const t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / l, 0, 1);
+  return hyp(x - a[0] - dx * t, z - a[1] - dz * t);
+}
+
+/** Distance to the nearest polygon edge on a grid, negative inside a polygon, limited to +-max. */
+export function field(polys, x0, z0, w, h, cell, max) {
+  const d = new Float32Array(w * h).fill(max);
+  for (const p of polys) {
+    for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
+      const a = p[j], b = p[i];
+      const ix0 = Math.max(0, Math.floor((Math.min(a[0], b[0]) - max - x0) / cell)), ix1 = Math.min(w - 1, Math.ceil((Math.max(a[0], b[0]) + max - x0) / cell));
+      const iz0 = Math.max(0, Math.floor((Math.min(a[1], b[1]) - max - z0) / cell)), iz1 = Math.min(h - 1, Math.ceil((Math.max(a[1], b[1]) + max - z0) / cell));
+      for (let iz = iz0; iz <= iz1; iz++) for (let ix = ix0; ix <= ix1; ix++) {
+        const v = segDist(x0 + ix * cell, z0 + iz * cell, a, b), k = iz * w + ix;
+        if (v < d[k]) d[k] = v;
+      }
+    }
+  }
+  const inside = new Uint8Array(w * h);
+  for (const p of polys) {
+    let ax = 1e9, bx = -1e9, az = 1e9, bz = -1e9;
+    for (const q of p) { ax = Math.min(ax, q[0]); bx = Math.max(bx, q[0]); az = Math.min(az, q[1]); bz = Math.max(bz, q[1]); }
+    for (let iz = Math.max(0, Math.floor((az - z0) / cell)); iz <= Math.min(h - 1, (bz - z0) / cell + 1); iz++)
+      for (let ix = Math.max(0, Math.floor((ax - x0) / cell)); ix <= Math.min(w - 1, (bx - x0) / cell + 1); ix++)
+        if (insidePoly(p, x0 + ix * cell, z0 + iz * cell)) inside[iz * w + ix] = 1;
+  }
+  for (let k = 0; k < d.length; k++) if (inside[k]) d[k] = -d[k];
+  return d;
+}
+
+export function shopPosts() {
+  const c = Math.cos(SHOP.h), s = Math.sin(SHOP.h), out = [];
+  for (const [a, b] of [[-4.6, -4.2], [4.6, -4.2], [-4.6, 4.2], [4.6, 4.2]]) out.push([SHOP.x + a * c - b * s, SHOP.z + a * s + b * c]);
+  return out;
+}
+
+function build() {
+  const xs = CITY.arena.map(p => p[0]), zs = CITY.arena.map(p => p[1]);
+  const x0 = Math.min(...xs) - 6, z0 = Math.min(...zs) - 6;
+  const w = Math.ceil((Math.max(...xs) + 6 - x0) / CELL) + 1, h = Math.ceil((Math.max(...zs) + 6 - z0) / CELL) + 1;
+  const near = CITY.buildings.filter(b => b.d < 12).map(b => b.p);
+  const solid = field(near, x0, z0, w, h, CELL, 9);
+  const edge = field([CITY.arena], x0, z0, w, h, CELL, 9);
+  const sdf = new Float32Array(w * h);
+  const discs = [[CLOCK.x, CLOCK.z, CLOCK.r], ...shopPosts().map(p => [p[0], p[1], 0.3])];
+  for (let iz = 0; iz < h; iz++) for (let ix = 0; ix < w; ix++) {
+    const k = iz * w + ix, x = x0 + ix * CELL, z = z0 + iz * CELL;
+    let v = Math.min(solid[k], -edge[k]);
+    for (const c of discs) v = Math.min(v, hyp(x - c[0], z - c[1]) - c[2]);
+    sdf[k] = v;
+  }
+  const W = { x0, z0, w, h, sdf, solid };
+  W.dist = (x, z) => {
+    const fx = clamp((x - x0) / CELL, 0, w - 1.001), fz = clamp((z - z0) / CELL, 0, h - 1.001);
+    const ix = fx | 0, iz = fz | 0, u = fx - ix, v = fz - iz, k = iz * w + ix;
+    return (sdf[k] * (1 - u) + sdf[k + 1] * u) * (1 - v) + (sdf[k + w] * (1 - u) + sdf[k + w + 1] * u) * v;
+  };
+  W.normal = (x, z) => {
+    const e = 0.4; let nx = W.dist(x + e, z) - W.dist(x - e, z), nz = W.dist(x, z + e) - W.dist(x, z - e);
+    const l = hyp(nx, nz) || 1; return [nx / l, nz / l];
+  };
+  /** True when a disc of radius r can slide in a straight line between two points. */
+  W.clear = (ax, az, bx, bz, r = 1.3) => {
+    const l = hyp(bx - ax, bz - az); let t = 0;
+    while (t < l) { const d = W.dist(ax + ((bx - ax) * t) / l, az + ((bz - az) * t) / l); if (d < r) return false; t += Math.max(0.5, d - r); }
+    return true;
+  };
+
+  // --- path finding on a coarse grid ---
+  const nw = Math.ceil((w * CELL) / NAV), nh = Math.ceil((h * CELL) / NAV), cost = new Float32Array(nw * nh);
+  for (let iz = 0; iz < nh; iz++) for (let ix = 0; ix < nw; ix++) {
+    const d = W.dist(x0 + (ix + 0.5) * NAV, z0 + (iz + 0.5) * NAV);
+    cost[iz * nw + ix] = d < 1.5 ? 0 : 1 + Math.max(0, 3.6 - d) * 1.6;
+  }
+  // Keep only the largest connected region, so nothing is ever placed in a sealed courtyard.
+  const region = new Int32Array(nw * nh); let best = 0, bestN = 0;
+  for (let k = 0, id = 0; k < region.length; k++) if (cost[k] && !region[k]) {
+    id++; const st = [k]; region[k] = id; let n = 0;
+    while (st.length) { const c = st.pop(); n++; for (const o of [1, -1, nw, -nw]) { const q = c + o; if (q >= 0 && q < region.length && cost[q] && !region[q]) { region[q] = id; st.push(q); } } }
+    if (n > bestN) { bestN = n; best = id; }
+  }
+  for (let k = 0; k < cost.length; k++) if (region[k] !== best) cost[k] = 0;
+  const g = new Float32Array(nw * nh), from = new Int32Array(nw * nh), stamp = new Int32Array(nw * nh); let run = 0;
+  const cellOf = (x, z) => {
+    const cx = clamp(Math.floor((x - x0) / NAV), 1, nw - 2), cz = clamp(Math.floor((z - z0) / NAV), 1, nh - 2);
+    for (let r = 0; r < 9; r++) for (let b = -r; b <= r; b++) for (let a = -r; a <= r; a++) {
+      if (Math.max(Math.abs(a), Math.abs(b)) !== r) continue;
+      const ix = cx + a, iz = cz + b; if (ix > 0 && iz > 0 && ix < nw - 1 && iz < nh - 1 && cost[iz * nw + ix]) return iz * nw + ix;
+    }
+    return -1;
+  };
+  W.reachable = (x, z) => { const k = Math.floor((z - z0) / NAV) * nw + Math.floor((x - x0) / NAV); return cost[k] > 0; };
+  const heapK = new Int32Array(nw * nh * 4), heapF = new Float32Array(nw * nh * 4);
+  const extra = new Float32Array(nw * nh);
+  /** blockers: [[x, z], ...] cars standing in the way; the path avoids them when it can. */
+  W.path = (ax, az, bx, bz, blockers = []) => {
+    const mark = v => { for (const [x, z] of blockers) { const cx = Math.floor((x - x0) / NAV), cz = Math.floor((z - z0) / NAV); for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) { const k = (cz + b) * nw + cx + a; if (k >= 0 && k < extra.length) extra[k] = v; } } };
+    mark(14); const r = search(ax, az, bx, bz); mark(0); return r;
+  };
+  /** Nearest open spot in the streets. */
+  W.open = (x, z) => { const k = cellOf(x, z); return k < 0 ? [x, z] : [x0 + ((k % nw) + 0.5) * NAV, z0 + (((k / nw) | 0) + 0.5) * NAV]; };
+  const search = (ax, az, bx, bz) => {
+    const s = cellOf(ax, az), e = cellOf(bx, bz); if (s < 0 || e < 0) return null;
+    run++; let n = 0; const ex = e % nw, ez = (e / nw) | 0;
+    const push = (k, f) => { let i = n++; while (i) { const p = (i - 1) >> 1; if (heapF[p] <= f) break; heapF[i] = heapF[p]; heapK[i] = heapK[p]; i = p; } heapF[i] = f; heapK[i] = k; };
+    const pop = () => { const r = heapK[0], f = heapF[--n], k = heapK[n]; let i = 0; for (;;) { let c = i * 2 + 1; if (c >= n) break; if (c + 1 < n && heapF[c + 1] < heapF[c]) c++; if (heapF[c] >= f) break; heapF[i] = heapF[c]; heapK[i] = heapK[c]; i = c; } heapF[i] = f; heapK[i] = k; return r; };
+    g[s] = 0; stamp[s] = run; from[s] = -1; push(s, 0);
+    let ok = false;
+    while (n) {
+      const c = pop(); if (c === e) { ok = true; break; }
+      const cx = c % nw, cz = (c / nw) | 0;
+      for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+        if (!dx && !dz) continue; const q = c + dz * nw + dx; if (!cost[q]) continue;
+        if (dx && dz && (!cost[c + dx] || !cost[c + dz * nw])) continue;
+        const v = g[c] + (cost[q] + extra[q]) * (dx && dz ? 1.414 : 1);
+        if (stamp[q] !== run || v < g[q]) { g[q] = v; stamp[q] = run; from[q] = c; push(q, v + hyp(cx + dx - ex, cz + dz - ez)); }
+      }
+    }
+    if (!ok) return null;
+    const out = []; for (let c = e; c >= 0; c = from[c]) out.push([x0 + ((c % nw) + 0.5) * NAV, z0 + (((c / nw) | 0) + 0.5) * NAV]);
+    return out.reverse();
+  };
+  return W;
+}
+export const WORLD = build();
+
+/** Things that stand in the street. Placement is fixed so everyone learns the map. */
+export const PROP_TYPES = {
+  //           radius, mass, tokens
+  crate:   { r: .55, m: 14 }, melon: { r: 1.1, m: 60, tokens: 1 }, bin: { r: .45, m: 25 }, chair: { r: .4, m: 3 },
+  table:   { r: .6, m: 10 }, cone: { r: .3, m: 3 }, sign: { r: .35, m: 12 }, meter: { r: .2, m: 20, tokens: 1 },
+  cake:    { r: .9, m: 12, tokens: 2 }, scooter: { r: .7, m: 70 }, genset: { r: 1.0, m: 260 }, gas: { r: .4, m: 18 },
+};
+export const POTHOLE = { x: -18.5, z: 90, r: 1.7 };
+export function layout() {
+  const R = rng(1943), W = WORLD, props = [], parked = [], taken = [];
+  const free = (x, z, r) => taken.every(t => hyp(t[0] - x, t[1] - z) > r + t[2]) && hyp(x - SHOP.x, z - SHOP.z) > 11;
+  const add = (t, x, z, a = 0) => { props.push({ t, x, z, a }); taken.push([x, z, PROP_TYPES[t].r]); };
+  // The pothole's birthday party (the neighbours stopped waiting for a repair).
+  { const { x, z } = POTHOLE; taken.push([x, z, 1.7]); add('cake', x + .2, z - 2.8); for (let i = 0; i < 6; i++) { const a = i * 1.05 + .4; add(i % 3 ? 'chair' : 'cone', x + Math.cos(a) * 3.1, z + Math.sin(a) * 3.1, a); } }
+  let guard = 0;
+  while (props.length < 210 && guard++ < 60000) {
+    const x = W.x0 + R() * W.w * CELL, z = W.z0 + R() * W.h * CELL, d = W.dist(x, z);
+    if (d < .7 || d > 1.5 || !W.reachable(x + W.normal(x, z)[0] * 2.5, z + W.normal(x, z)[1] * 2.5) || !free(x, z, 1.6)) continue;
+    const n = W.normal(x, z), tx = -n[1], tz = n[0], a = Math.atan2(n[1], n[0]), k = R();
+    const group = (t, m, gap, off = 0) => { for (let i = 0; i < m; i++) { const px = x + tx * i * gap + n[0] * off, pz = z + tz * i * gap + n[1] * off; if (W.dist(px, pz) > .45) add(t, px, pz, a + (R() - .5) * .5); } };
+    if (k < .24) { group('table', 1, 1); for (const s of [-1, 1]) if (W.dist(x + tx * s, z + tz * s) > .4) add('chair', x + tx * s, z + tz * s, a + (s > 0 ? -1.57 : 1.57)); }
+    else if (k < .38) group('crate', 3, 1.05); else if (k < .46) group('melon', 1, 1, .5); else if (k < .58) group('bin', 2, 1);
+    else if (k < .68) group('cone', 4, 1.6, .5); else if (k < .76) group('sign', 1, 1, .2); else if (k < .86) group('meter', 1, 1, .3);
+    else if (k < .93) group('scooter', 2, 1.3, .4); else if (k < .96) group('genset', 1, 1, .5); else group('gas', 3, .8);
+  }
+  // Double parking, a local art form.
+  guard = 0;
+  while (parked.length < 13 && guard++ < 60000) {
+    const x = W.x0 + R() * W.w * CELL, z = W.z0 + R() * W.h * CELL, d = W.dist(x, z);
+    if (d < 1.5 || d > 2.1) continue; const n = W.normal(x, z);
+    if (W.dist(x + n[0] * 4.6, z + n[1] * 4.6) < 2.5 || !W.reachable(x + n[0] * 4, z + n[1] * 4) || parked.some(p => hyp(p.x - x, p.z - z) < 26) || hyp(x - SHOP.x, z - SHOP.z) < 17 || hyp(x - POTHOLE.x, z - POTHOLE.z) < 9) continue;
+    const h = Math.atan2(n[0], -n[1]) + (R() < .5 ? Math.PI : 0) + (R() - .5) * .16;
+    if (W.dist(x + Math.cos(h) * 2.3, z + Math.sin(h) * 2.3) < 1 || W.dist(x - Math.cos(h) * 2.3, z - Math.sin(h) * 2.3) < 1) continue;
+    parked.push({ x, z, h, v: Math.floor(R() * 5) });
+  }
+  const props2 = props.filter(p => parked.every(q => hyp(p.x - q.x, p.z - q.z) > 2.8));
+  // Token spots: well inside the streets, evenly spread.
+  const coins = []; guard = 0;
+  while (coins.length < 46 && guard++ < 40000) {
+    const x = W.x0 + R() * W.w * CELL, z = W.z0 + R() * W.h * CELL;
+    if (W.dist(x, z) > 2.4 && W.reachable(x, z) && hyp(x - SHOP.x, z - SHOP.z) > 9 && coins.every(c => hyp(c[0] - x, c[1] - z) > 17)) coins.push([x, z]);
+  }
+  // Starting places: spread out, each pointing down its street.
+  const spawns = []; guard = 0;
+  while (spawns.length < 8 && guard++ < 90000) {
+    const x = W.x0 + R() * W.w * CELL, z = W.z0 + R() * W.h * CELL;
+    if (W.dist(x, z) < 3 || !W.reachable(x, z) || spawns.some(s => hyp(s.x - x, s.z - z) < 78 - guard / 2500) || parked.some(p => hyp(p.x - x, p.z - z) < 9)) continue;
+    let bh = 0, bd = 0; for (let i = 0; i < 24; i++) { const h = (i / 24) * 6.283; let t = 0; while (t < 60 && W.dist(x + Math.cos(h) * t, z + Math.sin(h) * t) > 1.7) t += 1; if (t > bd) { bd = t; bh = h; } }
+    if (bd > 28) spawns.push({ x, z, h: bh });
+  }
+  return { props: props2, parked, coins, spawns };
+}
+export const LAYOUT = layout();
