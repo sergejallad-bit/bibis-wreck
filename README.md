@@ -1,8 +1,10 @@
 # BiBis Wreck
 
-A car wrecking game for the browser, set in a block of downtown Beirut. Ram the other drivers, collect tokens, repair when you can afford it, and be the last car running.
+A car wrecking game for the browser, set in the streets of Gemmayzeh and Mar Mikhael in Beirut. Ram the other drivers, collect tokens, repair when you can afford it, and be the last car running.
 
-This is step 1, "prove the fun": one block, three cars, computer drivers, crash damage, tokens and one repair shop.
+This is step 1, "prove the fun": two long parallel streets (Gouraud and Armenia, and the Charles Helou highway) with side streets, three cars, seven computer drivers, crash damage, tokens, ramps and two repair shops.
+
+At zero health a car is not out yet: it burns, still drives and hits harder for up to half a minute, unless it reaches a repair shop first.
 
 ## Play it on your computer
 
@@ -39,4 +41,4 @@ Gamepads work too.
 
 ## Credits
 
-Street plan and building outlines © OpenStreetMap contributors, available under the [Open Database License](https://opendatacommons.org/licenses/odbl/), via [Overture Maps Foundation](https://overturemaps.org). Building heights and facades are invented. Real places of worship appear only as scenery.
+Street plan and building outlines © OpenStreetMap contributors, available under the [Open Database License](https://opendatacommons.org/licenses/odbl/), via [Overture Maps Foundation](https://overturemaps.org). Building heights and facades are invented, the highway is simplified, and three small lanes (Shortcut A, Garage West, Garage East) do not exist in real life. Real places of worship appear only as scenery.

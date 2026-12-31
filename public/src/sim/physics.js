@@ -4,19 +4,19 @@ import { clamp, hyp, wrap } from './util.js';
 const G = 22; // heavier than real gravity: hops stay short and snappy
 
 export function makeBody(spec, x, z, h) {
-  return { spec, x, z, h, vx: 0, vz: 0, w: 0, y: 0, vy: 0, pitch: 0, roll: 0, vp: 0, vr: 0, steer: 0, slip: 0, stun: 0, roof: 0, slick: 0, tractionMul: 1, air: false, accelF: 0,
+  return { climb: 0, block: 0, jump: false, spec, x, z, h, vx: 0, vz: 0, w: 0, y: 0, vy: 0, pitch: 0, roll: 0, vp: 0, vr: 0, steer: 0, slip: 0, stun: 0, roof: 0, slick: 0, tractionMul: 1, air: false, accelF: 0,
     invI: 12 / (spec.mass * 1.25 * (4 * spec.hl * spec.hl + 4 * spec.hw * spec.hw)), invM: 1 / spec.mass };
 }
 export const fwd = b => [Math.cos(b.h), Math.sin(b.h)];
 export const speed = b => hyp(b.vx, b.vz);
 
 /** input: throttle -1..1 (negative brakes, then reverses), steer -1..1 (positive = right), hand 0/1 */
-export function drive(b, input, dt, powerMul = 1, topMul = 1) {
+export function drive(b, input, dt, powerMul = 1, topMul = 1, W = null) {
   const s = b.spec, c = Math.cos(b.h), n = Math.sin(b.h);
   let u = b.vx * c + b.vz * n, v = -b.vx * n + b.vz * c; // forward and sideways speed
   b.stun = Math.max(0, b.stun - dt); b.slick = Math.max(0, b.slick - dt);
   const onRoof = b.roof > 0;
-  b.air = b.y > 0.02 || b.vy > 0.05;
+  const g0 = W ? W.height(b.x, b.z) : 0; b.air = b.y > g0 + 0.02 || b.vy > 0.05; b.block = 0;
   if (!b.air && !onRoof) {
     const ctl = b.stun > 0 ? 0.35 : 1, slick = b.slick > 0 ? 0.16 : 1;
     b.steer += clamp(input.steer - b.steer, -dt * 7.5, dt * 7.5);
@@ -41,19 +41,27 @@ export function drive(b, input, dt, powerMul = 1, topMul = 1) {
   // The heading turns by the average yaw this step; velocity is rebuilt in the frame it was measured in.
   b.vx = u * c - v * n; b.vz = u * n + v * c;
   b.h = wrap(b.h + b.w * dt); b.x += b.vx * dt; b.z += b.vz * dt;
+  let g = W ? W.height(b.x, b.z) : 0;
+  if (g > b.y + .45) { b.block = speed(b); b.x -= b.vx * dt * 1.5; b.z -= b.vz * dt * 1.5; b.vx *= -.25; b.vz *= -.25; g = W.height(b.x, b.z); } // the high end of a ramp is a wall
+  let tilt = 0;
+  if (!b.air && !onRoof) {
+    if (g > b.y) { b.climb = (g - b.y) / dt; b.y = g; tilt = Math.atan2(b.climb, Math.max(3, speed(b))) * Math.sign(u || 1); }
+    else if (b.y - g > .02) { if (b.climb > .5) { b.vy = Math.min(8.5, b.climb * 1.6); b.y = Math.max(b.y, g + .03); b.vp = -.35; b.air = true; b.jump = true; } else if (b.y - g < .3) { tilt = -Math.atan2((b.y - g) / dt, Math.max(3, speed(b))); b.y = g; } else b.air = true; b.climb = 0; }
+    else b.climb = 0;
+  }
   // Hops, rolls and landings. Returns the landing speed when the car comes down hard.
   let land = 0;
-  if (b.air || b.y > 0) {
+  if (b.air) {
     b.vy -= G * dt; b.y += b.vy * dt; b.pitch += b.vp * dt; b.roll += b.vr * dt;
-    if (b.y <= 0) {
-      land = -b.vy; b.y = 0; b.vy = land > 5 ? land * .24 : 0; b.vp *= .3; b.pitch = wrap(b.pitch); b.roll = wrap(b.roll);
+    if (b.y <= g) {
+      land = -b.vy; b.y = g; b.climb = 0; b.vy = land > 5 ? land * .24 : 0; b.vp *= .3; b.pitch = wrap(b.pitch); b.roll = wrap(b.roll);
       if (Math.abs(b.roll) > 1.75) { b.roof = Math.max(b.roof, 1.25); b.vr = 0; } else b.vr *= .25;
     }
   } else if (onRoof) {
     b.roll += wrap(Math.PI - b.roll) * Math.min(1, dt * 10); b.pitch *= Math.exp(-dt * 8); b.roof -= dt;
-    if (b.roof <= 0) { b.roof = 0; b.vy = 7.6; b.vr = Math.PI / .69; b.y = .03; } // the neighbours flip you back
+    if (b.roof <= 0) { b.roof = 0; b.vy = 7.6; b.vr = Math.PI / .69; b.y = g + .03; } // the neighbours flip you back
   } else {
-    b.vp += (-b.pitch * 150 - b.vp * 13) * dt; b.vr += (-b.roll * 150 - b.vr * 13) * dt; b.pitch += b.vp * dt; b.roll += b.vr * dt;
+    b.vp += ((tilt - b.pitch) * 150 - b.vp * 13) * dt; b.vr += (-b.roll * 150 - b.vr * 13) * dt; b.pitch += b.vp * dt; b.roll += b.vr * dt;
   }
   return land;
 }
@@ -65,7 +73,7 @@ export function hitWalls(b, W) {
   const s = b.spec; if (W.dist(b.x, b.z) > hyp(s.hl, s.hw) + .1) return null;
   const c = Math.cos(b.h), n = Math.sin(b.h); let deep = 0, sx = 0, sz = 0, sw = 0;
   for (const [a, e] of PTS) {
-    const x = b.x + a * s.hl * c - e * s.hw * n, z = b.z + a * s.hl * n + e * s.hw * c, d = W.dist(x, z);
+    const x = b.x + a * s.hl * c - e * s.hw * n, z = b.z + a * s.hl * n + e * s.hw * c, d = b.y > .9 ? W.distSolid(x, z) : W.dist(x, z);
     if (d < 0) { sx += x * -d; sz += z * -d; sw -= d; if (d < deep) deep = d; }
   }
   if (!sw) return null;

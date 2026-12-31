@@ -1,6 +1,6 @@
 // Computer drivers. They only read the match state and return the same inputs a person would give.
 import { clamp, hyp, wrap } from './util.js';
-import { WORLD as W, SHOP } from './world.js';
+import { WORLD as W } from './world.js';
 import { fwd, speed } from './physics.js';
 
 export const DRIVERS = [
@@ -31,14 +31,14 @@ function chooseTarget(m, c) {
 function think(m, c) {
   const br = c.brain, w = br.who, b = c.b; br.think = .42 + m.R() * .25;
   const t = chooseTarget(m, c); br.target = t ? t.id : null;
-  const price = m.price(c), shopFree = m.shop.ready <= m.t && (!m.shop.user || m.shop.user === c.id);
+  const price = m.price(c), shops = m.shops.filter(s => s.ready <= m.t + 3 && (!s.user || s.user === c.id)).sort((p, q) => hyp(p.x - b.x, p.z - b.z) - hyp(q.x - b.x, q.z - b.z)), shopFree = shops.length > 0;
   if (c.repairing && c.hp < 97) { br.mode = 'repair'; return; }
-  if (c.hp < w.fear * 100 && c.tokens >= price && shopFree) { br.mode = 'repair'; br.goal = [SHOP.x, SHOP.z]; }
+  if ((c.crit || c.hp < w.fear * 100) && c.tokens >= price && shopFree) { br.mode = 'repair'; br.goal = [shops[0].x, shops[0].z]; }
   else {
     let coin = null, cd = 1e9;
-    for (const k of m.coins) if (k.on) { const d = hyp(k.x - b.x, k.z - b.z); if (d < cd) { cd = d; coin = k; } }
+    for (const k of m.coins) if (k.on && !k.air) { const d = hyp(k.x - b.x, k.z - b.z); if (d < cd) { cd = d; coin = k; } }
     const hungry = c.hp < 60 && c.tokens < price, td = t ? hyp(t.b.x - b.x, t.b.z - b.z) : 1e9;
-    if (coin && cd < (hungry ? 90 : 10 + w.greed * 24) && td > (hungry ? 0 : 16)) { br.mode = 'coin'; br.goal = [coin.x, coin.z]; }
+    if (coin && cd < (hungry ? (c.crit ? 45 : 90) : 10 + w.greed * 24) && td > (hungry ? 0 : 16)) { br.mode = 'coin'; br.goal = [coin.x, coin.z]; }
     else if (t) { br.mode = 'hunt'; const lead = clamp(td / 32, 0, 1.1); br.goal = [t.b.x + t.b.vx * lead, t.b.z + t.b.vz * lead]; if (W.dist(...br.goal) < 1) br.goal = [t.b.x, t.b.z]; }
   }
   if (br.goal) { br.path = W.path(b.x, b.z, br.goal[0], br.goal[1], m.blockers); br.pi = 0; }
@@ -68,8 +68,8 @@ export function aiInput(m, c, dt) {
     if (W.dist(b.x - fx * (b.spec.hl + .5), b.z - fz * (b.spec.hl + .5)) < .15) br.back = 0;
     return finish(m, c, inp, t);
   }
-  if (br.mode === 'repair' && !c.lured) {
-    const sd = hyp(SHOP.x - b.x, SHOP.z - b.z);
+  if (br.mode === 'repair' && br.goal && !c.lured) {
+    const sd = hyp(br.goal[0] - b.x, br.goal[1] - b.z);
     if (sd < 3) { inp.throttle = v > 1 ? -Math.sign(b.vx * fx + b.vz * fz) : 0; return finish(m, c, inp, t); }
     if (sd < 17 && v > 7) { inp.steer = clamp(err * 2.4, -1, 1); inp.throttle = -.8; return finish(m, c, inp, t); }
   }

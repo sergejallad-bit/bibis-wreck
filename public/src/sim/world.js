@@ -3,10 +3,9 @@
 import { CITY } from '../data/city.js';
 import { clamp, hyp, rng } from './util.js';
 
-export const CELL = 0.5, NAV = 2;
-export const CLOCK = { x: -3.3, z: -9, r: 5.2 };      // the clock tower's base in the square
-export const SHOP = { x: -84, z: -194, r: 5.5, h: 0.27 }; // drive-in repair shop at the north-west corner
-
+export const CELL = 0.5, NAV = 3;
+export const POTHOLE = { x: -168, z: 164, r: 1.7 };
+export const SHOPS = CITY.shops.map(([x, z, h]) => ({ x, z, h, r: 5.5 })); // drive-in repair shops
 function insidePoly(p, x, z) {
   let c = false;
   for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
@@ -48,32 +47,27 @@ export function field(polys, x0, z0, w, h, cell, max) {
 }
 
 export function shopPosts() {
-  const c = Math.cos(SHOP.h), s = Math.sin(SHOP.h), out = [];
-  for (const [a, b] of [[-4.6, -4.2], [4.6, -4.2], [-4.6, 4.2], [4.6, 4.2]]) out.push([SHOP.x + a * c - b * s, SHOP.z + a * s + b * c]);
-  return out;
+  return SHOPS.flatMap(q => { const c = Math.cos(q.h), s = Math.sin(q.h); return [[-4.6, -4.2], [4.6, -4.2], [-4.6, 4.2], [4.6, 4.2]].map(([a, b]) => [q.x + a * c - b * s, q.z + a * s + b * c]); });
 }
 
 function build() {
   const xs = CITY.arena.map(p => p[0]), zs = CITY.arena.map(p => p[1]);
   const x0 = Math.min(...xs) - 6, z0 = Math.min(...zs) - 6;
   const w = Math.ceil((Math.max(...xs) + 6 - x0) / CELL) + 1, h = Math.ceil((Math.max(...zs) + 6 - z0) / CELL) + 1;
-  const near = CITY.buildings.filter(b => b.d < 12).map(b => b.p);
-  const solid = field(near, x0, z0, w, h, CELL, 9);
-  const edge = field([CITY.arena], x0, z0, w, h, CELL, 9);
-  const sdf = new Float32Array(w * h);
-  const discs = [[CLOCK.x, CLOCK.z, CLOCK.r], ...shopPosts().map(p => [p[0], p[1], 0.3])];
-  for (let iz = 0; iz < h; iz++) for (let ix = 0; ix < w; ix++) {
-    const k = iz * w + ix, x = x0 + ix * CELL, z = z0 + iz * CELL;
-    let v = Math.min(solid[k], -edge[k]);
-    for (const c of discs) v = Math.min(v, hyp(x - c[0], z - c[1]) - c[2]);
-    sdf[k] = v;
-  }
+  // solid: distance to the house fronts and garden walls (outer edge and blocks); sdf also knows the medians and posts
+  const solid = field(CITY.blocks, x0, z0, w, h, CELL, 9), edge = field([CITY.arena], x0, z0, w, h, CELL, 9), med = field(CITY.median, x0, z0, w, h, CELL, 9);
+  const sdf = new Float32Array(w * h), discs = shopPosts().map(p => [p[0], p[1], 0.3]);
+  for (let k = 0; k < sdf.length; k++) { solid[k] = Math.min(solid[k], -edge[k]); sdf[k] = Math.min(solid[k], med[k]); }
+  for (const c of discs) for (let iz = Math.floor((c[1] - 6 - z0) / CELL); iz < (c[1] + 6 - z0) / CELL; iz++) for (let ix = Math.floor((c[0] - 6 - x0) / CELL); ix < (c[0] + 6 - x0) / CELL; ix++) { const k = iz * w + ix; sdf[k] = Math.min(sdf[k], hyp(x0 + ix * CELL - c[0], z0 + iz * CELL - c[1]) - c[2]); }
   const W = { x0, z0, w, h, sdf, solid };
+  W.nearShop = (x, z) => Math.min(...SHOPS.map(q => hyp(x - q.x, z - q.z)));
   W.dist = (x, z) => {
     const fx = clamp((x - x0) / CELL, 0, w - 1.001), fz = clamp((z - z0) / CELL, 0, h - 1.001);
     const ix = fx | 0, iz = fz | 0, u = fx - ix, v = fz - iz, k = iz * w + ix;
     return (sdf[k] * (1 - u) + sdf[k + 1] * u) * (1 - v) + (sdf[k + w] * (1 - u) + sdf[k + w + 1] * u) * v;
   };
+  /** Same, but only houses and garden walls: a flying car clears the highway median. */
+  W.distSolid = (x, z) => solid[clamp(Math.round((z - z0) / CELL), 0, h - 1) * w + clamp(Math.round((x - x0) / CELL), 0, w - 1)];
   W.normal = (x, z) => {
     const e = 0.4; let nx = W.dist(x + e, z) - W.dist(x - e, z), nz = W.dist(x, z + e) - W.dist(x, z - e);
     const l = hyp(nx, nz) || 1; return [nx / l, nz / l];
@@ -143,53 +137,74 @@ function build() {
 }
 export const WORLD = build();
 
+/** Improvised jump ramps. x,z is the middle, h the uphill direction. */
+export const RAMP = { len: 6.4, w: 3.3, top: 1.5 };
+function findRamps() {
+  const R = rng(61), W = WORLD, out = []; let guard = 0;
+  while (out.length < 8 && guard++ < 60000) {
+    const x = W.x0 + R() * W.w * CELL, z = W.z0 + R() * W.h * CELL, d = W.dist(x, z); if (d < 2.3 || !W.reachable(x, z) || W.nearShop(x, z) < 34 || hyp(x - POTHOLE.x, z - POTHOLE.z) < 30 || out.some(r => hyp(r.x - x, r.z - z) < 70)) continue;
+    const n = W.normal(x, z), h = Math.atan2(n[0], -n[1]) + (R() < .5 ? Math.PI : 0), c = Math.cos(h), s = Math.sin(h);
+    // room to pass beside it, a run-up before it and a landing strip after it
+    let side = 0; while (side < 9 && W.dist(x + n[0] * side, z + n[1] * side) > .3) side += .5; if (side < 5.2) continue;
+    if (W.clear(x - c * 24, z - s * 24, x + c * 27, z + s * 27, 1.7)) out.push({ x, z, h, c, s });
+  }
+  return out;
+}
+export const RAMPS = findRamps();
+/** Height of the drivable surface. */
+WORLD.height = (x, z) => { for (const r of RAMPS) { const dx = x - r.x, dz = z - r.z; if (dx * dx + dz * dz > 16) continue; const l = dx * r.c + dz * r.s, w = -dx * r.s + dz * r.c; if (Math.abs(w) < RAMP.w / 2 && Math.abs(l) < RAMP.len / 2) return RAMP.top * (l / RAMP.len + .5); } return 0; };
+
 /** Things that stand in the street. Placement is fixed so everyone learns the map. */
 export const PROP_TYPES = {
   //           radius, mass, tokens
   crate:   { r: .55, m: 14 }, melon: { r: 1.1, m: 60, tokens: 1 }, bin: { r: .45, m: 25 }, chair: { r: .4, m: 3 },
   table:   { r: .6, m: 10 }, cone: { r: .3, m: 3 }, sign: { r: .35, m: 12 }, meter: { r: .2, m: 20, tokens: 1 },
   cake:    { r: .9, m: 12, tokens: 2 }, scooter: { r: .7, m: 70 }, genset: { r: 1.0, m: 260 }, gas: { r: .4, m: 18 },
+  lamp: { r: .25, m: 90 }, planter: { r: .6, m: 80 }, umbrella: { r: .8, m: 14 }, kaak: { r: .9, m: 50, tokens: 1 },
 };
-export const POTHOLE = { x: -18.5, z: 90, r: 1.7 };
 export function layout() {
   const R = rng(1943), W = WORLD, props = [], parked = [], taken = [];
-  const free = (x, z, r) => taken.every(t => hyp(t[0] - x, t[1] - z) > r + t[2]) && hyp(x - SHOP.x, z - SHOP.z) > 11;
+  const free = (x, z, r) => taken.every(t => hyp(t[0] - x, t[1] - z) > r + t[2]) && RAMPS.every(q => hyp(q.x - x, q.z - z) > 6) && W.nearShop(x, z) > 11;
   const add = (t, x, z, a = 0) => { props.push({ t, x, z, a }); taken.push([x, z, PROP_TYPES[t].r]); };
   // The pothole's birthday party (the neighbours stopped waiting for a repair).
   { const { x, z } = POTHOLE; taken.push([x, z, 1.7]); add('cake', x + .2, z - 2.8); for (let i = 0; i < 6; i++) { const a = i * 1.05 + .4; add(i % 3 ? 'chair' : 'cone', x + Math.cos(a) * 3.1, z + Math.sin(a) * 3.1, a); } }
+  // Street lamps at a regular distance, both sides. They do not survive the first match.
+  for (const r of CITY.roads) { const hw = r.c === 'highway'; if (hw) continue; for (let i = 0; i + 1 < r.p.length; i++) { const [ax, az] = r.p[i], [bx, bz] = r.p[i + 1], l = hyp(bx - ax, bz - az), nx = -(bz - az) / l, nz = (bx - ax) / l; for (let s = 9; s < l - 6; s += 24) for (const e of [1, -1]) { const x0 = ax + (bx - ax) * s / l + (e > 0 ? 0 : (bx - ax) / l * 6), z0 = az + (bz - az) * s / l + (e > 0 ? 0 : (bz - az) / l * 6); let t = 0; while (t < 10 && W.dist(x0 + nx * e * t, z0 + nz * e * t) > 1.35) t += .25; const x = x0 + nx * e * t, z = z0 + nz * e * t; if (t > 2 && t < 10 && free(x, z, 1.5)) add('lamp', x, z, Math.atan2(-nz * e, -nx * e)); } } }
   let guard = 0;
-  while (props.length < 210 && guard++ < 60000) {
+  while (props.length < 380 && guard++ < 60000) {
     const x = W.x0 + R() * W.w * CELL, z = W.z0 + R() * W.h * CELL, d = W.dist(x, z);
     if (d < .7 || d > 1.5 || !W.reachable(x + W.normal(x, z)[0] * 2.5, z + W.normal(x, z)[1] * 2.5) || !free(x, z, 1.6)) continue;
     const n = W.normal(x, z), tx = -n[1], tz = n[0], a = Math.atan2(n[1], n[0]), k = R();
     const group = (t, m, gap, off = 0) => { for (let i = 0; i < m; i++) { const px = x + tx * i * gap + n[0] * off, pz = z + tz * i * gap + n[1] * off; if (W.dist(px, pz) > .45) add(t, px, pz, a + (R() - .5) * .5); } };
-    if (k < .24) { group('table', 1, 1); for (const s of [-1, 1]) if (W.dist(x + tx * s, z + tz * s) > .4) add('chair', x + tx * s, z + tz * s, a + (s > 0 ? -1.57 : 1.57)); }
+    if (k < .1) group('planter', 2, 1.7, .1); else if (k < .15) group('kaak', 1, 1, .3); else if (k < .3) { if (R() < .5) group('umbrella', 1, 1, .1); else group('table', 1, 1); for (const s of [-1, 1]) if (W.dist(x + tx * s, z + tz * s) > .4) add('chair', x + tx * s, z + tz * s, a + (s > 0 ? -1.57 : 1.57)); }
     else if (k < .38) group('crate', 3, 1.05); else if (k < .46) group('melon', 1, 1, .5); else if (k < .58) group('bin', 2, 1);
     else if (k < .68) group('cone', 4, 1.6, .5); else if (k < .76) group('sign', 1, 1, .2); else if (k < .86) group('meter', 1, 1, .3);
     else if (k < .93) group('scooter', 2, 1.3, .4); else if (k < .96) group('genset', 1, 1, .5); else group('gas', 3, .8);
   }
   // Double parking, a local art form.
   guard = 0;
-  while (parked.length < 13 && guard++ < 60000) {
+  while (parked.length < 18 && guard++ < 60000) {
     const x = W.x0 + R() * W.w * CELL, z = W.z0 + R() * W.h * CELL, d = W.dist(x, z);
     if (d < 1.5 || d > 2.1) continue; const n = W.normal(x, z);
-    if (W.dist(x + n[0] * 4.6, z + n[1] * 4.6) < 2.5 || !W.reachable(x + n[0] * 4, z + n[1] * 4) || parked.some(p => hyp(p.x - x, p.z - z) < 26) || hyp(x - SHOP.x, z - SHOP.z) < 17 || hyp(x - POTHOLE.x, z - POTHOLE.z) < 9) continue;
+    if (W.dist(x + n[0] * 4.6, z + n[1] * 4.6) < 2.5 || !W.reachable(x + n[0] * 4, z + n[1] * 4) || RAMPS.some(q => hyp(q.x - x, q.z - z) < 11 || (Math.abs(-(x - q.x) * q.s + (z - q.z) * q.c) < 4 && Math.abs((x - q.x) * q.c + (z - q.z) * q.s) < 28)) || parked.some(p => hyp(p.x - x, p.z - z) < 26) || W.nearShop(x, z) < 17 || hyp(x - POTHOLE.x, z - POTHOLE.z) < 9) continue;
     const h = Math.atan2(n[0], -n[1]) + (R() < .5 ? Math.PI : 0) + (R() - .5) * .16;
     if (W.dist(x + Math.cos(h) * 2.3, z + Math.sin(h) * 2.3) < 1 || W.dist(x - Math.cos(h) * 2.3, z - Math.sin(h) * 2.3) < 1) continue;
     parked.push({ x, z, h, v: Math.floor(R() * 5) });
   }
   const props2 = props.filter(p => parked.every(q => hyp(p.x - q.x, p.z - q.z) > 2.8));
-  // Token spots: well inside the streets, evenly spread.
+  // Tokens hug the walls and corners, or hang in the air behind a ramp. None lie on the racing line.
   const coins = []; guard = 0;
-  while (coins.length < 46 && guard++ < 40000) {
+  while (coins.length < 56 && guard++ < 40000) {
     const x = W.x0 + R() * W.w * CELL, z = W.z0 + R() * W.h * CELL;
-    if (W.dist(x, z) > 2.4 && W.reachable(x, z) && hyp(x - SHOP.x, z - SHOP.z) > 9 && coins.every(c => hyp(c[0] - x, c[1] - z) > 17)) coins.push([x, z]);
+    const d = W.dist(x, z), n = d > 0 && d < 2 ? W.normal(x, z) : [0, 0];
+    if (d > .75 && d < 1.05 && W.dist(x + n[0] * 5, z + n[1] * 5) > 1.7 && W.reachable(x + n[0] * 1.4, z + n[1] * 1.4) && RAMPS.every(q => hyp(q.x - x, q.z - z) > 6) && parked.every(q => hyp(q.x - x, q.z - z) > 5) && W.nearShop(x, z) > 9 && coins.every(c => hyp(c[0] - x, c[1] - z) > 15)) coins.push([x, z, 1, -1]);
   }
+  RAMPS.forEach((r, i) => { for (const [l, y] of [[4, 3.3], [8, 3.7], [12, 3]]) coins.push([r.x + r.c * (RAMP.len / 2 + l), r.z + r.s * (RAMP.len / 2 + l), y, i]); });
   // Starting places: spread out, each pointing down its street.
   const spawns = []; guard = 0;
-  while (spawns.length < 8 && guard++ < 90000) {
+  while (spawns.length < 10 && guard++ < 90000) {
     const x = W.x0 + R() * W.w * CELL, z = W.z0 + R() * W.h * CELL;
-    if (W.dist(x, z) < 3 || !W.reachable(x, z) || spawns.some(s => hyp(s.x - x, s.z - z) < 78 - guard / 2500) || parked.some(p => hyp(p.x - x, p.z - z) < 9)) continue;
+    if (W.dist(x, z) < 3 || !W.reachable(x, z) || spawns.some(s => hyp(s.x - x, s.z - z) < 78 - guard / 2500) || parked.some(p => hyp(p.x - x, p.z - z) < 9) || RAMPS.some(p => hyp(p.x - x, p.z - z) < 12)) continue;
     let bh = 0, bd = 0; for (let i = 0; i < 24; i++) { const h = (i / 24) * 6.283; let t = 0; while (t < 60 && W.dist(x + Math.cos(h) * t, z + Math.sin(h) * t) > 1.7) t += 1; if (t > bd) { bd = t; bh = h; } }
     if (bd > 28) spawns.push({ x, z, h: bh });
   }
