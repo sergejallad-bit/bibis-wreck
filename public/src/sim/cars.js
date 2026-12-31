@@ -3,19 +3,19 @@
 export const CARS = {
   taxi: {
     name: 'Service, Service!', kind: 'Old taxi', mass: 1550, hl: 2.35, hw: .89, ht: 1.45, base: 2.8,
-    accel: 16, top: 29.5, brake: 22, grip: 15, steer: .58, armor: 1.02, nose: 1.2,
+    accel: 16, top: 29.5, brake: 22, grip: 15, steer: .58, armor: .96, nose: 1.2,
     power: 'horn', powerName: 'The Horn', powerText: 'One honk so loud that every car within 14 metres is thrown away from you. Walls do the rest.',
     cooldown: 14, duration: .8, bars: { Speed: 3, Armour: 2, Agility: 4, Punch: 3 },
   },
   fancy: {
     name: "Papa's Money", kind: 'Fancy car', mass: 1350, hl: 2.25, hw: .98, ht: 1.15, base: 2.65,
-    accel: 21, top: 36, brake: 27, grip: 18.5, steer: .58, armor: .72, nose: 1.2,
+    accel: 21, top: 36, brake: 27, grip: 18.5, steer: .58, armor: .65, nose: 1.2,
     power: 'shield', powerName: 'Do You Know Who My Father Is?', powerText: 'For 5 seconds nobody dares to scratch you: every hit bounces back to the one who hit you.',
     cooldown: 20, duration: 5, bars: { Speed: 5, Armour: 1, Agility: 5, Punch: 2 },
   },
   suv: {
     name: '84 Easy Payments', kind: 'Small Chinese SUV', mass: 1500, hl: 2.1, hw: .92, ht: 1.66, base: 2.6,
-    accel: 16.5, top: 30, brake: 24, grip: 16.5, steer: .6, armor: 1.36, nose: 1.15,
+    accel: 16.5, top: 30, brake: 24, grip: 16.5, steer: .6, armor: 1.45, nose: 1.15,
     power: 'assist', powerName: 'Driver Assist', powerText: 'For 6 seconds the car jumps out of the way of anything about to hit you, and your own hits are 40% stronger.',
     cooldown: 17, duration: 6, bars: { Speed: 4, Armour: 3, Agility: 4, Punch: 3 },
   },
@@ -27,13 +27,13 @@ export const CARS = {
   },
   tow: {
     name: 'The Repossessor', kind: 'Tow truck', mass: 2500, hl: 2.85, hw: 1.04, ht: 2.15, base: 3.4,
-    accel: 14, top: 27.5, brake: 21, grip: 13.5, steer: .56, armor: 1.75, nose: 1.13,
+    accel: 14, top: 27.5, brake: 21, grip: 13.5, steer: .56, armor: 1.85, nose: 1.13,
     power: 'hook', powerName: 'Express Towing', powerText: 'Hooks the nearest car and drags it behind you for 5 seconds. Swing it into a wall for extra damage.',
     cooldown: 18, duration: 5, bars: { Speed: 3, Armour: 5, Agility: 3, Punch: 5 },
   },
   truck: {
     name: 'The Melon Express', kind: 'Painted old truck', mass: 3300, hl: 3.2, hw: 1.14, ht: 3.1, base: 3.9,
-    accel: 12, top: 24.5, brake: 18, grip: 12.5, steer: .6, armor: .83, nose: 1.05,
+    accel: 12, top: 24.5, brake: 18, grip: 12.5, steer: .6, armor: .9, nose: 1.05,
     power: 'melons', powerName: 'Watermelon Sale', powerText: 'Drops ten watermelons behind you. Whoever drives over one takes damage and spins out.',
     cooldown: 19, duration: 2.5, bars: { Speed: 2, Armour: 3, Agility: 1, Punch: 5 },
   },
