@@ -27,7 +27,7 @@ export function ready() { if (!ctx) return; tone(660, .1, .12, 'triangle'); tone
 export function wrench() { if (!ctx) return; for (let i = 0; i < 5; i++) burst(3200, 6, .05, .35, 'bandpass', 2600); tone(1900, .07, .08, 'square', 1500); }
 export function horn(vol) { if (!ctx) return; for (const f of [392, 494]) tone(f, .35, vol * .22, 'sawtooth', f); }
 export function hook() { if (!ctx) return; for (let i = 0; i < 9; i++) tone(1400 + (i % 2) * 300, .03, .1, 'square', 900, i * .03); burst(900, 2, .3, .4); }
-export function bigHorn(vol) { if (!ctx || vol < .02) return; for (const f of [311, 370, 466, 233]) for (const w of [0, .22]) tone(f, w ? .75 : .15, vol * .26, 'sawtooth', f * .985, w); burst(500, .6, .7, vol * .6, 'lowpass', 80); }
+export function bigHorn(vol) { if (!ctx || vol < .02) return; for (const f of [311, 370, 466, 233, 116]) for (const w of [0, .22]) tone(f, w ? 1.15 : .15, vol * .3, 'sawtooth', f * .985, w); burst(500, .6, .7, vol * .6, 'lowpass', 80); }
 export function shield(vol) { if (!ctx) return; for (const [i, n] of [0, 4, 7, 12].entries()) tone(440 * 2 ** (n / 12), .7, vol * .12, 'triangle', 440 * 2 ** (n / 12), i * .05); }
 export function beeps(vol) { if (!ctx) return; for (let i = 0; i < 4; i++) tone(1850, .06, vol * .13, 'square', 1850, i * .1); }
 export function cough(vol) { if (!ctx) return; for (const t of [0, 1, 2]) { tone(70, .14, vol * .5, 'sawtooth', 34, t * .17); burst(240, 1, .2, vol * .5, 'lowpass', 70); } }
@@ -35,3 +35,7 @@ export function splash(vol) { if (!ctx || vol < .04) return; burst(900, .8, .35,
 export function snap(vol, n) { if (!ctx || vol < .05) return; for (let i = 0; i < Math.min(9, 2 + n / 8); i++) tone(900 + Math.random() * 1800, .05, vol * .1, 'square', 300, Math.random() * .22); burst(1400, 3, .3, vol * .35, 'bandpass', 500); }
 export function splat(vol) { if (!ctx) return; burst(900, .8, .22, vol * .9, 'lowpass', 120); tone(180, .12, vol * .4, 'sine', 60); }
 export function fanfare(win) { if (!ctx) return; (win ? [0, 4, 7, 12, 7, 12, 16] : [7, 6, 5, 4, 0]).forEach((n, i) => { const f = 392 * Math.pow(2, n / 12); tone(f, .35, .18, 'sawtooth', f, i * .14); tone(f / 2, .35, .12, 'triangle', f / 2, i * .14); }); }
+/** The punch under every superpower. */
+export function impact(vol) { if (!ctx || vol < .03) return; tone(150, .55, vol * 1.2, 'sine', 28); burst(700, .6, .5, vol * .9, 'lowpass', 50); burst(3400, .7, .18, vol * .35); }
+export function whoosh(vol) { if (!ctx || vol < .03) return; burst(400, 1.2, .45, vol * .8, 'bandpass', 2600); }
+export function boing(vol) { if (!ctx || vol < .03) return; tone(140, .5, vol * .4, 'triangle', 620); tone(280, .5, vol * .2, 'sine', 1240); }

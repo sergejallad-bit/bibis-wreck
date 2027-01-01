@@ -6,8 +6,9 @@ export default async ({ page, shot }) => {
   const put = async (id, x, y) => { const t = fingers.has(id) ? 'touchMove' : 'touchStart'; fingers.set(id, [x, y]); await send(t); await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))); }, lift = id => { fingers.delete(id); return send('touchEnd'); };
   const mid = s => page.evaluate(s => { const r = document.querySelector(s).getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2; return innerHeight > innerWidth ? [y, innerWidth - x] : [x, y]; }, s);
   const th = () => page.evaluate(() => ({ ...BW.thumbs })), fits = s => page.evaluate(s => [...document.querySelectorAll(s)].every(e => { const r = e.getBoundingClientRect(); return r.width && r.x >= -1 && r.y >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1; }), s);
-  ok('the menu fits', await fits('#cars button, #start, #demo, .credit')); await shot(tag + 'phone_menu');
-  await page.tap('[data-car=fancy]'); await page.tap('#start'); ok('the rules fit', await fits('#brief>div')); await page.tap('#gotit'); await page.evaluate(() => BW.run(3.2));
+  ok('the menu fits', await fits('#start, #about, #how, #gear, #cars, [data-car=taxi]')); await shot(tag + 'phone_menu');
+  await page.tap('[data-car=fancy]'); await page.tap('#how'); ok('the rules fit', await fits('#brief>div')); await page.tap('#gotit'); await page.tap('#gear'); ok('the settings fit', await fits('#setup>div')); await page.tap('#setok');
+  { const [x, y] = [150, 260]; await put(9, x, y); for (let i = 1; i < 9; i++) await put(9, x, y - i * 22); await lift(9); await page.waitForTimeout(300); ok('the car list scrolls under a finger', await page.evaluate(() => document.getElementById('cars').scrollTop > 60)); } await page.tap('#start'); await page.evaluate(() => BW.run(3.2));
   ok('the controls fit', await fits('#pads button, #wheel, #map, #power, #purse, #rivals div'));
   const gas = await mid('[data-pedal=gas]'), brake = await mid('[data-pedal=brake]'), drift = await mid('[data-pedal=drift]'), ring = await mid('#power');
   await put(1, ...gas); ok('gas', (await th()).gas === 1); const a = await page.evaluate(() => { const c = BW.me, x = c.b.x, z = c.b.z; BW.run(1.2); return Math.hypot(c.b.x - x, c.b.z - z); }); ok(`the car drives (${a.toFixed(1)} m)`, a > 2);
