@@ -157,6 +157,8 @@ function step(m, inputs) {
       if (inp.power && !c.powerHeld) usePower(m, c); c.powerHeld = !!inp.power;
       if (inp.boost && !c.boostHeld && c.charge < 1 && !c.active && c.tokens >= RULES.boostPrice) { c.tokens -= RULES.boostPrice; c.charge = 1; emit(m, 'boost', { id: c.id }); } c.boostHeld = !!inp.boost;
       powers(m, c);
+      // Whatever the reason, nobody stays stuck: four seconds of pedal without getting anywhere, and the neighbours lift you out.
+      if (Math.abs(inp.throttle) < .2 || c.repairing || c.hookedBy || c.active === 'stop' || c.b.roof || hyp(c.b.x - (c.sx ?? 1e9), c.b.z - (c.sz ?? 1e9)) > 3.4) { c.sx = c.b.x; c.sz = c.b.z; c.stuckT = 0; } else if ((c.stuckT += DT) > 4) { c.stuckT = 0; c.sx = 1e9; inp = { ...inp, reset: 1 }; }
       if (inp.reset && m.t - (c.resetT ?? -9) > RULES.resetWait && !c.hookedBy) reset(m, c);
 c.blind = Math.max(0, c.blind - DT); for (const k of m.clouds) if (k.by !== c.id && hyp(k.x - c.b.x, k.z - c.b.z) < k.r + 1) { if (c.blind <= 0) emit(m, 'blind', { id: c.id, by: k.by }); c.blind = .9; }
       if (c.blind > 0 && c.brain) inp = { throttle: .55, steer: Math.sin(m.t * 2.3 + c.color * 2) * .8, hand: 0, power: 0 };

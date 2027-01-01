@@ -77,7 +77,9 @@ export function hitWalls(b, W) {
     if (d < 0) { sx += x * -d; sz += z * -d; sw -= d; if (d < deep) deep = d; }
   }
   if (!sw) return null;
-  const px = sx / sw, pz = sz / sw, [nx, nz] = W.normal(px, pz);
+  const px = sx / sw, pz = sz / sw; let [nx, nz] = W.normal(px, pz);
+  // A barrier is thin: whoever lands across it always leaves on the side where most of the car is. Otherwise one end is pushed left and the other right, for ever.
+  if (W.distSolid(px, pz) > .6) { const o = (b.x - px) * nx + (b.z - pz) * nz; if (o < 0) { nx = -nx; nz = -nz; } deep = Math.max(-.3, Math.min(deep, -.06)); }
   b.x += nx * -deep; b.z += nz * -deep;
   const rx = px - b.x, rz = pz - b.z, vx = b.vx - b.w * rz, vz = b.vz + b.w * rx, vn = vx * nx + vz * nz;
   if (vn >= 0) return null;
