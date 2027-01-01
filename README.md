@@ -48,5 +48,6 @@ Street plan and building outlines © OpenStreetMap contributors, available under
 - `view/street.js` builds the road surface, pavements, poles, cables and litter; it was modelled after photos of Gemmayzeh and Mar Mikhael.
 - `view/frame.js`: each car has a lattice of 275 nodes joined by beams. A crash pushes the true shape of the obstacle (wall, lamp post, other car) into it; beams bend for good and snap when overstretched. All panels are skinned to the lattice.
 - `view/garage.js` holds the eight models, built with `view/sculpt.js` (a body is a formula; windows, doors and arches are cut out of its skin) and painted by `view/paintwork.js` (livery, dirt, rust).
+- `view/carskin.js`: the bending itself runs on the graphics card. One small data texture per car holds the node positions and how each panel hangs; a car is a handful of meshes, with a rough copy for shadows and distance. Dents ease in over a fraction of a second.
 - `view/carmodels.js`: `panels()` cuts each body into nose, tail, fenders and quarters and adds a core, radiator and battery behind them; `BREAK` lists when each part falls off.
 - `sim/match.js`: `c.broken` holds breakdowns (radiator, gearbox, steering, exhaust) and `step` applies what they do to the driving. Looks never feed back into the rules.

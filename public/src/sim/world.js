@@ -166,7 +166,7 @@ export const PROP_TYPES = {
 export function layout() {
   const R = rng(1943), W = WORLD, props = [], parked = [], taken = [];
   const free = (x, z, r) => taken.every(t => hyp(t[0] - x, t[1] - z) > r + t[2]) && RAMPS.every(q => hyp(q.x - x, q.z - z) > 6) && W.nearShop(x, z) > 11;
-  const add = (t, x, z, a = 0) => { props.push({ t, x, z, a }); taken.push([x, z, PROP_TYPES[t].r]); };
+  const add = (t, x, z, a = 0) => { if (!/cake|cone|chair/.test(t) && W.distSolid(x, z) > W.dist(x, z) + .7) return; /* nothing grows in the middle of the highway */ props.push({ t, x, z, a }); taken.push([x, z, PROP_TYPES[t].r]); };
   // The pothole's birthday party (the neighbours stopped waiting for a repair).
   { const { x, z } = POTHOLE; taken.push([x, z, 1.7]); add('cake', x + .2, z - 2.8); for (let i = 0; i < 6; i++) { const a = i * 1.05 + .4; add(i % 3 ? 'chair' : 'cone', x + Math.cos(a) * 3.1, z + Math.sin(a) * 3.1, a); } }
   // Ficus trees along the two long streets, on alternating sides, so that the crowns meet over the road.

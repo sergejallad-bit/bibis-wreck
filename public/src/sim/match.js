@@ -154,7 +154,7 @@ c.blind = Math.max(0, c.blind - DT); for (const k of m.clouds) if (k.by !== c.id
     if (c.active === 'stop') inp = { ...inp, throttle: 0, hand: 1 };
     c.throttle = inp.throttle; c.hand = inp.hand; c.steerIn = inp.steer;
     // A battered car is slower and pulls towards its missing wheel, but it always drives.
-    const hurt = (1 - Math.min(.16, c.zones.front * .0016)) * (1 - c.lost * .07) * (c.crit ? .9 : 1) * (c.broken.radiator ? .9 : 1), pull = (c.broken.steering || 0) * .1 + ((c.wheels[1] <= 0) - (c.wheels[0] <= 0)) * .16 + ((c.wheels[3] <= 0) - (c.wheels[2] <= 0)) * .07; if (!c.dead) c.b.tractionMul = 1 - c.lost * .1;
+    const hurt = (1 - Math.min(.16, c.zones.front * .0016)) * (1 - c.lost * .07) * (c.crit ? .9 : 1) * (c.broken.radiator ? .9 : 1), pull = (c.broken.steering || 0) * .05 + ((c.wheels[1] <= 0) - (c.wheels[0] <= 0)) * .07 + ((c.wheels[3] <= 0) - (c.wheels[2] <= 0)) * .03; if (!c.dead) c.b.tractionMul = 1 - c.lost * .1;
     if (pull && speed(c.b) > 2) inp = { ...inp, steer: clamp(inp.steer + pull, -1, 1) };
     const land = drive(c.b, inp, DT, (c.hookedBy ? .3 : c.blind > 0 ? .55 : 1) * (c.broken.gearbox ? .8 : 1) * hurt, hurt, W); if (c.b.jump) { c.b.jump = false; emit(m, 'jump', { id: c.id }); } if (c.b.block > 5) emit(m, 'wall', { id: c.id, v: c.b.block * .7, x: c.b.x + Math.cos(c.b.h) * c.spec.hl, z: c.b.z + Math.sin(c.b.h) * c.spec.hl, nx: 0, nz: 0 });
     if (land > 5) emit(m, 'land', { id: c.id, v: land });

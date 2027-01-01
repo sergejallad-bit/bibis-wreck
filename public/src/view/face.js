@@ -5,6 +5,11 @@ import { hyp } from '../sim/util.js';
 export const lin = (hex, k = 1) => { const c = new THREE.Color(hex); return [c.r * k, c.g * k, c.b * k]; }, mul = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
 export const S = .28; // wall texture scale
 
+/** Where balconies and awnings stick out, so that poles are not planted through them. */
+export const OUT = new Map(); const cell = (x, z) => Math.round(x / .7) + ',' + Math.round(z / .7);
+export const sticksOut = (x, z) => [[0, 0], [.35, .35], [.35, -.35], [-.35, .35], [-.35, -.35]].some(([a, b]) => OUT.has(cell(x + a, z + b)));
+export function jut(F, a, b, d) { for (let x = a; x <= b + .3; x += .35) for (let z = .1; z <= d; z += .3) { const p = F.p(x, 0, z); OUT.set(cell(p[0], p[2]), 1); } }
+
 /** A wall seen from the street: x runs to the right, y up, z out towards the viewer. */
 export class Face {
   constructor(a, r, n, B) { this.a = a; this.r = r; this.n = n; this.B = B; this.N = [n[0], 0, n[1]]; this.R = [r[0], 0, r[1]]; this.L = [-r[0], 0, -r[1]]; }

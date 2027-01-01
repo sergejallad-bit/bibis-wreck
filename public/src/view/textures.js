@@ -3,8 +3,16 @@ import * as THREE from 'three';
 import { rng } from '../sim/util.js';
 
 export function canvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d', { willReadFrequently: true })]; }
-export function tex(c, srgb = true, repeat = true, aniso = 8) {
+export function tex(c, srgb = true, repeat = true, aniso = 16) {
   const t = new THREE.CanvasTexture(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace; if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = aniso; return t;
+}
+/** Cut-out pictures and things close to the camera, without jagged edges: how much of a pixel is covered goes to the graphics card.
+ *  px: picture size, for thin lines far away; near: [gone, back] distance in metres at which it stops hiding the car. */
+export function soften(m, { px = 0, cut = .5, gain = 1, near = null, uv = 'vMapUv' } = {}) {
+  const was = m.onBeforeCompile, key = [px, cut, gain, near, uv, was && was.toString().length].join(); m.alphaToCoverage = true; m.customProgramCacheKey = () => 'soft' + key; m.onBeforeCompile = (s, r) => {
+    was?.call(m, s, r); s.fragmentShader = s.fragmentShader.replace('#include <alphatest_fragment>', `${px ? `{ vec2 tx = fwidth(${uv}) * ${px.toFixed(1)}; float a = diffuseColor.a, sh = clamp((a - ${cut.toFixed(3)}) / max(fwidth(a), .0001) + .5, 0., 1.); diffuseColor.a = mix(sh, min(1., a * ${gain.toFixed(2)}), smoothstep(1., 3., max(tx.x, tx.y))); }` : ''}
+      ${near ? `diffuseColor.a *= smoothstep(${near[0].toFixed(2)}, ${near[1].toFixed(2)}, length(vViewPosition));` : ''} if (diffuseColor.a < .03) discard;`); };
+  return m;
 }
 /** Turns a height picture (grey) into a normal map. */
 export function normalFrom(src, strength, wrap = true) {

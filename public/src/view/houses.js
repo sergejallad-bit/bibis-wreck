@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { CITY } from '../data/city.js';
 import { WORLD as W, SHOPS, CELL } from '../sim/world.js';
 import { hyp, clamp } from '../sim/util.js';
-import { Face, lin, mul } from './face.js';
+import { Face, lin, mul, jut } from './face.js';
 import { landmark } from './city.js';
 import { SIGN_COUNT, text } from './textures.js';
 
@@ -83,11 +83,11 @@ export function houses(list, B, R, ctx) {
         F.box('wall', -.02, len + .02, y0 - .16, y0 + .1, -.2, d, mul(trim, .95)); if (solid) F.box('wall', 0, len, y0 + .1, y0 + .95, d - .12, d, col); else F.rail(.04, len - .04, y0 + .1, d - .06, .95); }
     }
     function curtain(F, a, b, y0, y1, z) { const m = Math.max(2, Math.round((b - a) / .2)), C = R() < .6 ? fabric : pick(LAUNDRY), st = R() < .5; for (let j = 0; j < m; j++) F.front('cloth', a + j * (b - a) / m, a + (j + 1) * (b - a) / m, y0 + R() * .05, y1, z + (j % 2) * .05, st && j % 2 ? CREAM : mul(C, j % 2 ? 1 : .88)); }
-    function balcony(F, a, b, y, d) {
+    function balcony(F, a, b, y, d) { jut(F, a, b, d);
       F.box('wall', a, b, y - .1, y + .06, 0, d, trim); F.box('wall', a + .05, b - .05, y - .17, y - .1, 0, d - .07, trim); for (const x of b - a > 2.9 ? [a + .2, (a + b) / 2, b - .2] : [a + .24, b - .24]) F.bracket('wall', x, y - .17, d * .82, .75, .17, trim); F.rail(a + .04, b - .04, y + .06, d - .05, .98); life(F, a, b, y + .06, d, .98);
     }
     /** Concrete balcony of the fifties: solid low wall with round corners and a thin rail. */
-    function slab(F, a, b, y, d) {
+    function slab(F, a, b, y, d) { jut(F, a, b, d);
       const P = [[a, 0]]; for (let i = 0; i <= 4; i++) { const t = i / 4 * 1.571; P.push([a + .55 * (1 - Math.sin(t)) , d - .55 * (1 - Math.cos(t))].map((v, j) => j ? d - .55 + .55 * Math.sin(t) : a + .55 - .55 * Math.cos(t))); } for (const [x, z] of [...P].reverse()) P.push([a + b - x, z]);
       const c = mul(col, 1.05), low = mul(trim, .97), wall = (y0, y1, C, k = 0) => { for (let i = 0; i + 1 < P.length; i++) { const [x0, z0] = P[i], [x1, z1] = P[i + 1], l = hyp(x1 - x0, z1 - z0); if (l < .01) continue; const nx = -(z1 - z0) / l, nz = (x1 - x0) / l, N = [F.r[0] * nx + F.n[0] * nz, 0, F.r[1] * nx + F.n[1] * nz]; F.B.wall.quad(F.p(x0 + nx * k, y0, z0 + nz * k), F.p(x1 + nx * k, y0, z1 + nz * k), F.p(x1 + nx * k, y1, z1 + nz * k), F.p(x0 + nx * k, y1, z0 + nz * k), N, [i * .2, y0 * .28, i * .2 + l * .28, y1 * .28], C); } };
       wall(y - .16, y + .08, low, .05); wall(y + .08, y + .62, c); for (let i = 1; i + 1 < P.length; i++) { const A = P[0], q = P[i], r = P[i + 1]; if (hyp(r[0] - q[0], r[1] - q[1]) < .01) continue; F.B.wall.tri([F.p(A[0], y - .16, A[1]), F.p(r[0], y - .16, r[1]), F.p(q[0], y - .16, q[1])], [0, -1, 0], mul(low, .7)); F.B.wall.tri([F.p(A[0], y + .1, A[1]), F.p(q[0], y + .1, q[1]), F.p(r[0], y + .1, r[1])], [0, 1, 0], low); }
@@ -111,7 +111,7 @@ export function houses(list, B, R, ctx) {
       else if (arch) { const i = sign++ % SIGN_COUNT, u = (i % 2) / 2, v = 1 - (((i / 2) | 0) + 1) / 8; F.box('metal', x1 - .13, x1 - .09, 3.35, 3.39, 0, 1.15, IRON); for (const e of [true, false]) F.side('sign', x1 - .11 + (e ? .03 : -.03), 2.85, 3.33, .15, 1.12, [.85, .83, .78], e, [u + .02, v, u + .29, v + .125]); }
       if (R() < .5) for (let j = 0; j < 2; j++) F.front('paper', x0 + .02 + j * .02, x0 + .26, 1 + j * .55, 1.38 + j * .55, .012 + j * .002, [.8, .78, .72], paperUv('ad', paper++)); if (R() < .1) F.front('metal', x0 + .04, x0 + .28, 2.3, 2.44, .03, lin('#27487c'));
     }
-    function awning(F, a, b, yt, dd, C) {
+    function awning(F, a, b, yt, dd, C) { jut(F, a, b, dd);
       const yb = yt - .28 - dd * .32, ln = hyp(dd, yt - yb), N = [F.n[0] * (yt - yb) / ln, dd / ln, F.n[1] * (yt - yb) / ln], st = R() < .3, m = Math.max(4, Math.round((b - a) / .3)); for (let j = 0; j < m; j++) { const q0 = a + (b - a) * j / m, q1 = a + (b - a) * (j + 1) / m, c = st && j % 2 ? CREAM : mul(C, .92 + R() * .12); F.B.cloth.quad(F.p(q0, yb, dd), F.p(q1, yb, dd), F.p(q1, yt, .05), F.p(q0, yt, .05), N, [0, 0, 1, 1], c); F.front('cloth', q0, q1, yb - .2 - (j % 2) * .03, yb, dd, mul(c, .9)); } for (const x of [a, b]) { F.B.cloth.tri([F.p(x, yb, dd), F.p(x, yb, .05), F.p(x, yt, .05)], [F.r[0] * (x === a ? -1 : 1), 0, F.r[1] * (x === a ? -1 : 1)], mul(C, .8)); F.box('metal', x - .015, x + .015, yb - .02, yb + .02, 0, dd, IRON); }
     }
   }
