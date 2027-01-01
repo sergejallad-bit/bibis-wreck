@@ -66,13 +66,13 @@ export function drive(b, input, dt, powerMul = 1, topMul = 1, W = null) {
   let land = 0;
   if (b.air) {
     b.rise = 0; b.vy -= G * dt; b.y += b.vy * dt; b.pitch += b.vp * dt; b.roll += b.vr * dt;
-    if (b.y <= g) {
-      land = slope - b.vy; b.y = g; b.rise = slope; b.climb = 0; b.vy = land > 5 ? land * .24 : 0; b.vp *= .3; b.pitch = wrap(b.pitch); b.roll = wrap(b.roll);
+    if (b.y <= 0) {
+      land = slope - b.vy; b.y = 0; b.rise = slope; b.climb = 0; b.vy = land > 5 ? land * .24 : 0; b.vp *= .3; b.pitch = wrap(b.pitch); b.roll = wrap(b.roll);
       if (Math.abs(b.roll) > 1.75) { b.roof = Math.max(b.roof, 1.25); b.vr = 0; } else b.vr *= .25;
     }
   } else if (onRoof) {
     b.roll += wrap(Math.PI - b.roll) * Math.min(1, dt * 10); b.pitch *= Math.exp(-dt * 8); b.roof -= dt;
-    if (b.roof <= 0) { b.roof = 0; b.vy = 7.6; b.vr = Math.PI / .69; b.y = g + .03; } // the neighbours flip you back
+    if (b.roof <= 0) { b.roof = 0; b.vy = 7.6; b.vr = Math.PI / .69; b.y = .03; } // the neighbours flip you back
   } else {
     b.vp += ((tilt - b.pitch) * 150 - b.vp * 13) * dt; b.vr += (-b.roll * 150 - b.vr * 13) * dt; b.pitch += b.vp * dt; b.roll += b.vr * dt;
   }
