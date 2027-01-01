@@ -192,7 +192,7 @@ c.blind = Math.max(0, c.blind - DT); for (const k of m.clouds) if (k.by !== c.id
       if (c.b.y < 1 && Math.abs(lx) < c.spec.hl + T.r * .8 && Math.abs(lz) < c.spec.hw + T.r * .8 && v > .8) {
         p.alive = false; const f = 1 - Math.min(.3, T.m / c.spec.mass); c.b.vx *= f; c.b.vz *= f; if (T.tokens && !c.dead) c.tokens += T.tokens;
         emit(m, 'prop', { id: c.id, i: m.props.indexOf(p), kind: p.t, x: p.x, z: p.z, vx: c.b.vx, vz: c.b.vz, tokens: c.dead ? 0 : T.tokens || 0 });
-        if (p.t === 'lamp' && v > 12) { const s = lx > 0 ? 1 : -1; damage(m, c, (v - 10) * .16 / c.spec.armor, null, lx > 0 ? 'front' : 'rear', [s * c.spec.hl, clamp(lz, -c.spec.hw * .8, c.spec.hw * .8)], [-s * co, -s * si], 'pole', (v - 8) * 1.1); }
+        if ((p.t === 'lamp' || p.t === 'tree') && v > 12) { const s = lx > 0 ? 1 : -1; damage(m, c, (v - 10) * .16 / c.spec.armor, null, lx > 0 ? 'front' : 'rear', [s * c.spec.hl, clamp(lz, -c.spec.hw * .8, c.spec.hw * .8)], [-s * co, -s * si], 'pole', (v - 8) * 1.1); }
       }
     }
     if (c.dead) continue;
