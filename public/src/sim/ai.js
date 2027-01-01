@@ -8,7 +8,7 @@ export const DRIVERS = [
   { name: 'Tante Loulou', trait: 'grudge', skill: .9, greed: .45, fear: .3, says: { hit: ['Ra7 2oul la emmak!', 'Koul shi, shou d3if!'], hurt: ['Ma ra7 ensa. Ana ma bensa shi.'], kill: ['Sa7tein, 7abibi.'] } },
   { name: 'El Mhandes Fadi', trait: 'planner', skill: .94, greed: .7, fear: .5, says: { hit: ['Hayde 7asebta.', 'Ana mhandes, 3a fekra.'], hurt: ['Hendesiyyan, ma fi shi.'], kill: ['Metel ma rasamta.'] } },
   { name: 'Ziad el Wasta', trait: 'coward', skill: .92, greed: .9, fear: .62, says: { hit: ['Ba3ref wa7ad bisalle7a.', 'Ebn khalte ken 3am ysou2.'], hurt: ['Bta3rif ana min ba3ref?!'], kill: ['Ba3ref wa7ad. Ken ya3erfak.'] } },
-  { name: 'Toufic Ebn 3ammi', trait: 'hunter', skill: .86, greed: .35, fear: .12, says: { hit: ['Rou2, ma ma3e daftar.', 'Zammoure m3attal, sorry!'], hurt: ['Hayde ajar!'], kill: ['Kenet 7amra?'] } },
+  { name: 'Toufic Ebn 3amme', trait: 'hunter', skill: .86, greed: .35, fear: .12, says: { hit: ['Rou2, ma ma3e daftar.', 'Zammoure m3attal, sorry!'], hurt: ['Hayde ajar!'], kill: ['Kenet 7amra?'] } },
   { name: 'Madame Colette', trait: 'grudge', skill: .95, greed: .3, fear: .35, says: { hit: ['Pardon, chéri.', '3ende maw3ed coiffeur!'], hurt: ['Dafiré!'], kill: ['Bonjour, ça va, bye.'] } },
   { name: 'Georges el Moteur', trait: 'planner', skill: .9, greed: .8, fear: .4, says: { hit: ['Khamse ampère waja3!', 'Khelis eshterakak.'], hurt: ['Ra7et el kahraba!'], kill: ['Taffayna el daw.'] } },
 ];
