@@ -5,8 +5,8 @@ import { canvas, tex } from './textures.js';
 import { lift } from './street.js'; // all heights given to these effects count from the road
 
 const COL = { gold: [1.5, .9, .2], blue: [.25, .85, 1.7], red: [1.8, .3, .16], white: [1.2, 1.1, .9], green: [.4, 1.5, .5], black: [.5, .42, .4] };
-export const TINT = { horn: '#ffe9a8', shield: '#ffc632', assist: '#35b4ff', smoke: '#120f0e', stop: '#ff5a3c', checkpoint: '#ffb04a', hook: '#ffd23c', melons: '#ff4a4a' };
-const WORDS = { horn: ['TOOOOT!', '#ffc632', '#8f1d12'], shield: ['BTA3RIF MIN BAYE?', '#ffc632', '#5a2c02'], assist: ['BEEP BEEP!', '#45c4ff', '#0b2f52'], smoke: ['K7 K7 K7!', '#4a4340', '#f3e9d8'], stop: ['NAZZELNE HON!', '#ff6a4d', '#fff4dc'], checkpoint: ['WA22EF 3ENDAK!', '#e8a33a', '#3a1d08'], hook: ['MSAKTAK!', '#ffd23c', '#3a2604'], melons: ['3AL SEKKIN YA BATTIKH!', '#3f9a4a', '#fff4dc'],
+export const TINT = { horn: '#ffe9a8', shield: '#ffc632', assist: '#35b4ff', smoke: '#120f0e', stop: '#ff5a3c', checkpoint: '#ffb04a', hook: '#ffd23c', melons: '#ff4a4a', order: '#3fd39a' };
+const WORDS = { horn: ['TOOOOT!', '#ffc632', '#8f1d12'], shield: ['BTA3RIF MIN BAYE?', '#ffc632', '#5a2c02'], assist: ['BEEP BEEP!', '#45c4ff', '#0b2f52'], smoke: ['K7 K7 K7!', '#4a4340', '#f3e9d8'], stop: ['NAZZELNE HON!', '#ff6a4d', '#fff4dc'], checkpoint: ['WA22EF 3ENDAK!', '#e8a33a', '#3a1d08'], hook: ['MSAKTAK!', '#ffd23c', '#3a2604'], melons: ['3AL SEKKIN YA BATTIKH!', '#3f9a4a', '#fff4dc'], order: ['SA7TEIN!', '#0f8a66', '#fff4dc'],
   boing: ['BOING!', '#ffc632', '#8f1d12'], splat: ['SPLAT!', '#e8343a', '#fff4dc'], bye: ['YALLA BYE!', '#ffd23c', '#8f1d12'], smash: ['BAM!', '#45c4ff', '#0b2f52'] };
 
 const glow = (c, side = THREE.FrontSide) => new THREE.ShaderMaterial({ side, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { c: { value: new THREE.Color(...c) }, t: { value: 0 }, a: { value: 1 } },

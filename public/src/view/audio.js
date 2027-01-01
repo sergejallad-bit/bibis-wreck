@@ -7,7 +7,7 @@ export function startAudio() {
 }
 export function toggleMute() { muted = !muted; if (out) out.gain.value = muted ? 0 : .75; return muted; }
 export function quiet(q) { if (out && !muted) out.gain.setTargetAtTime(q ? 0 : .75, ctx.currentTime, .05); }
-const VOICE = { taxi: [40, .7, 620, 'sawtooth'], fancy: [58, 1.5, 1500, 'sawtooth'], suv: [54, .8, 760, 'triangle'], van: [34, .75, 560, 'square'], hummer: [27, .6, 460, 'sawtooth'], bus: [24, .55, 380, 'square'], tow: [28, .62, 430, 'sawtooth'], truck: [26, .58, 420, 'sawtooth'] };
+const VOICE = { taxi: [40, .7, 620, 'sawtooth'], fancy: [58, 1.5, 1500, 'sawtooth'], suv: [54, .8, 760, 'triangle'], van: [34, .75, 560, 'square'], hummer: [27, .6, 460, 'sawtooth'], bus: [24, .55, 380, 'square'], tow: [28, .62, 430, 'sawtooth'], truck: [26, .58, 420, 'sawtooth'], scooter: [88, 1.25, 1250, 'square'] };
 export function engine(id, car, rev, load, vol, pan) {
   if (!ctx) return; let e = engines.get(id); const [f0, k, cut, type] = VOICE[car];
   if (!e) { if (vol < .01) return; e = { a: ctx.createOscillator(), b: ctx.createOscillator(), c: ctx.createOscillator(), n: ctx.createBufferSource(), ng: ctx.createGain(), f: ctx.createBiquadFilter(), g: ctx.createGain(), p: ctx.createStereoPanner() }; e.a.type = type; e.b.type = 'sawtooth'; e.c.type = 'triangle'; e.n.buffer = noise; e.n.loop = true; e.f.type = 'lowpass'; e.g.gain.value = 0; const w = ctx.createGain(); w.gain.value = .5; e.a.connect(w); e.b.connect(w); e.c.connect(w); e.n.connect(e.ng).connect(w); w.connect(e.f).connect(e.g).connect(e.p).connect(out); for (const o of [e.a, e.b, e.c, e.n]) o.start(); engines.set(id, e); }

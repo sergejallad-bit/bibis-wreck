@@ -7,7 +7,7 @@ import { makeBody, drive, hitWalls, hitCars, fwd, speed } from './physics.js';
 import { makeBrain, aiInput } from './ai.js';
 
 export const DT = 1 / 60;
-export const RULES = { dmg: .34, wall: .22, maxHit: 48, wreckStays: 22, lastLegs: 34, burnDown: 1.25, desperate: 1.35, resetWait: 4, closing: 420, tokensPerWreck: 5, coinCount: 38, coinBack: 14, repairTime: 4, repairHeal: 60, repairWait: 14, priceStart: 3, priceStep: 2, boostPrice: 3, hackFrom: 45, hackTo: 85, hackWarn: 2, hackReach: 11, creditTime: 7, aiVsHuman: .8 };
+export const RULES = { dmg: .34, wall: .22, maxHit: 48, wreckStays: 22, lastLegs: 34, burnDown: 1.25, desperate: 1.35, resetWait: 4, closing: 420, tokensPerWreck: 5, coinCount: 38, coinBack: 14, repairTime: 4, repairHeal: 60, repairWait: 14, priceStart: 3, priceStep: 2, boostPrice: 3, order: 6, hackFrom: 45, hackTo: 85, hackWarn: 2, hackReach: 11, creditTime: 7, aiVsHuman: .8 };
 
 /** opts: {seed, players:[{car, human?, name?, color}]} */
 export function createMatch(opts) {
@@ -15,7 +15,7 @@ export function createMatch(opts) {
   // Everybody starts in the same part of town: one place at random, then the places around it.
   const mid = L.spawns[Math.floor(R() * order.length)], far = i => hyp(L.spawns[i].x - mid.x, (L.spawns[i].z - mid.z) * 1.6); order.sort((a, b) => far(a) - far(b)); order.length = Math.min(order.length, opts.players.length + 4);
   for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
-  const m = { t: 0, R, cars: [], parked: [], byId: {}, coins: [], events: [], clouds: [], melons: [], over: false, winner: null, shops: SHOPS.map(s => ({ ...s, user: null, ready: 0, progress: 0 })), props: L.props.map(p => ({ ...p, g: W.at(p.x, p.z), alive: true })) };
+  const m = { t: 0, R, cars: [], parked: [], byId: {}, coins: [], events: [], clouds: [], melons: [], orders: [], over: false, winner: null, shops: SHOPS.map(s => ({ ...s, user: null, ready: 0, progress: 0 })), props: L.props.map(p => ({ ...p, g: W.at(p.x, p.z), alive: true })) };
   let bot = Math.floor(R() * 7);
   opts.players.forEach((p, i) => {
     const spec = CARS[p.car], s = L.spawns[order[i % order.length]], brain = p.human ? null : makeBrain(bot++);
@@ -60,7 +60,7 @@ export function damage(m, c, amount, by, zone, l, dir, cause, look = 0) {
   if (by && by.brain && c.human) amount *= RULES.aiVsHuman;
   amount = Math.min(amount, RULES.maxHit); const taken = Math.min(c.crit ? c.last : c.hp, amount); if (c.crit) c.last -= taken; else c.hp -= taken;
   if (zone) c.zones[zone] += amount;
-  if (l && c.wheels && amount > 1.5) { // wheels near the hit bend, then leave. Two always stay, so the car can limp on.
+  if (l && c.wheels && !c.spec.bike && amount > 1.5) { // wheels near the hit bend, then leave. Two always stay, so the car can limp on.
     [[1, -1], [1, 1], [-1, -1], [-1, 1]].forEach(([a, b], i) => { const d = hyp(l[0] - a * c.spec.hl * .62, l[1] - b * c.spec.hw); if (d > 1.5 || c.wheels[i] <= 0) return; c.wheels[i] -= amount * (1.5 - d) * 1.1; if (c.wheels[i] <= 0) { if (c.lost >= 2) c.wheels[i] = 6; else { c.wheels[i] = 0; c.lost++; emit(m, 'wheel', { id: c.id, i, dir }); } } });
   }
   if (c.broken) { // hard hits break what sits behind the panel, and that changes how the car drives
@@ -93,14 +93,16 @@ function nearest(m, c, r, los) {
   for (const o of m.cars) { if (o === c || o.dead || !level(o.b, c.b, 4)) continue; const d = hyp(o.b.x - c.b.x, o.b.z - c.b.z); if (d < bd && (!los || W.clear(c.b.x, c.b.z, o.b.x, o.b.z, .2, c.b.g, o.b.g))) { bd = d; best = o; } }
   return best;
 }
-export const RANGE = { hook: 17, horn: 16 };
+export const RANGE = { hook: 17, horn: 16, order: 34 };
+/** Who would get a delivery now: the nearest first, also round the corner. */
+export const hungry = (m, c) => m.cars.filter(o => o !== c && !o.dead && level(o.b, c.b, 7) && hyp(o.b.x - c.b.x, o.b.z - c.b.z) < RANGE.order).sort((p, q) => hyp(p.b.x - c.b.x, p.b.z - c.b.z) - hyp(q.b.x - c.b.x, q.b.z - c.b.z));
 /** Who the power would hit right now; the screen uses it to mark the target. */
 export function powerTarget(m, c) { return c.spec.power === 'hook' ? nearest(m, c, RANGE.hook, true) : null; }
 
 function usePower(m, c) {
   if (c.charge < 1 || c.active || c.repairing) return;
   const p = c.spec.power, t = powerTarget(m, c);
-  if (p === 'hook' && !t || p === 'horn' && !nearest(m, c, RANGE.horn, false)) { emit(m, 'noTarget', { id: c.id }); return; }
+  if (p === 'hook' && !t || p === 'horn' && !nearest(m, c, RANGE.horn, false) || p === 'order' && !hungry(m, c).length) { emit(m, 'noTarget', { id: c.id }); return; }
   c.charge = 0; c.active = p; c.until = m.t + c.spec.duration;
   if (p === 'hook') { release(m, t); c.active = p; c.hooked = t.id; t.hookedBy = c.id; t.b.vy = 4.5; t.b.y += .05; c.rope = Math.max(5, hyp(t.b.x - c.b.x, t.b.z - c.b.z)); }
   if (p === 'horn') for (const o of [...m.cars, ...m.parked]) { // everybody nearby takes off, light cars furthest
@@ -130,6 +132,8 @@ function powers(m, c) {
   const [fx, fz] = fwd(c.b), tail = c.spec.hl + 1.2, firm = c.active === 'stop' && m.t < c.until ? .06 : 1; if (c.spec.power === 'stop') { c.b.invM = firm / c.spec.mass; c.b.invI = firm * 12 / (c.spec.mass * 1.25 * 4 * (c.spec.hl ** 2 + c.spec.hw ** 2)); if (firm < 1 && !c.b.air) { c.b.vx *= .7; c.b.vz *= .7; c.b.w *= .7; } }
   if (c.active === 'smoke' && m.t > c.nextDrop) { c.nextDrop = m.t + .16; const k = { x: c.b.x - fx * tail, z: c.b.z - fz * tail, g: c.b.g, r: 4, end: m.t + 6, by: c.id }; m.clouds.push(k); emit(m, 'cloud', { x: k.x, z: k.z, g: k.g }); }
   if (c.active === 'melons' && m.t > c.nextDrop) { c.nextDrop = m.t + .22; const v = m.R.range(-5, 5); m.melonN = (m.melonN || 0) + 1; const r = m.melonN % 4 === 2 ? 1.2 : .6; m.melons.push({ n: m.melonN, r, g: c.b.g, x: c.b.x - fx * (tail + r), z: c.b.z - fz * (tail + r), vx: c.b.vx * .35 - fx * 3 - fz * v, vz: c.b.vz * .35 - fz * 3 + fx * v, end: m.t + 13, by: c.id }); emit(m, 'melon', { id: c.id }); }
+  if (c.active === 'order' && m.t > c.nextDrop) { // a box for each of the nearest three, then again. It lands where they are going to be.
+    c.nextDrop = m.t + .3; const L = hungry(m, c).slice(0, 3); if (L.length) { c.orderN = (c.orderN || 0) + 1; const o = L[c.orderN % L.length], d = hyp(o.b.x - c.b.x, o.b.z - c.b.z), T = .45 + d * .016, x = o.b.x + o.b.vx * T * .9, z = o.b.z + o.b.vz * T * .9; m.orders.push({ n: c.orderN, by: c.id, to: o.id, x0: c.b.x - fx * c.spec.hl * .7, z0: c.b.z - fz * c.spec.hl * .7, y0: c.b.g + c.b.y + 1.7, x1: x, z1: z, t0: m.t, T, x: c.b.x, y: 0, z: c.b.z }); emit(m, 'toss', { id: c.id }); } }
   if (c.active === 'assist' && m.t > (c.nextDodge || 0) && !c.b.air && !c.hookedBy) for (const o of m.cars) {
     if (o === c || o.gone || !level(o.b, c.b)) continue; const rx = o.b.x - c.b.x, rz = o.b.z - c.b.z, ux = o.b.vx - c.b.vx, uz = o.b.vz - c.b.vz, vv = ux * ux + uz * uz; if (vv < 36 || speed(o.b) < speed(c.b) * .6) continue; // your own ram is not an emergency
     const t = -(rx * ux + rz * uz) / vv, qx = rx + ux * t, qz = rz + uz * t; if (t < 0 || t > .5 || hyp(qx, qz) > 3) continue;
@@ -183,6 +187,13 @@ c.blind = Math.max(0, c.blind - DT); for (const k of m.clouds) if (k.by !== c.id
   m.clouds = m.clouds.filter(k => k.end > m.t);
   for (const k of m.melons) { const f = Math.exp(-DT * .9); k.vx *= f; k.vz *= f; { const [a, b] = W.slope(k.x, k.z, k.g + .5); k.vx -= clamp(a, -.4, .4) * 9 * DT; k.vz -= clamp(b, -.4, .4) * 9 * DT; } /* melons roll downhill, as melons do */ const x = k.x + k.vx * DT, z = k.z + k.vz * DT; if (W.dist(x, z, k.g + .5) < .4) { const n = W.normal(x, z, k.g + .5), v = k.vx * n[0] + k.vz * n[1]; if (v < 0) { k.vx -= 1.6 * v * n[0]; k.vz -= 1.6 * v * n[1]; } } else { k.x = x; k.z = z; k.g = W.at(x, z, k.g + .5); } }
   m.melons = m.melons.filter(k => !k.hit && k.end > m.t);
+  for (const k of m.orders) {
+    const q = clamp((m.t - k.t0) / k.T, 0, 1), o = m.byId[k.to], g = o.b.g + o.b.y; if (!o.dead) { const a = DT * 5; k.x1 += clamp(o.b.x - k.x1, -a, a); k.z1 += clamp(o.b.z - k.z1, -a, a); } // hot food finds its way, a little
+    k.x = k.x0 + (k.x1 - k.x0) * q; k.z = k.z0 + (k.z1 - k.z0) * q; k.y = k.y0 + (g + .8 - k.y0) * q + Math.sin(q * 3.1416) * (2.5 + k.T * 3); if (q < 1) continue;
+    k.done = true; const by = m.byId[k.by]; emit(m, 'burst', { id: k.to, by: k.by, x: k.x, z: k.z, g: o.b.g });
+    for (const c of m.cars) { if (c === by || c.dead || Math.abs(c.b.g - o.b.g) > 3) continue; const dx = c.b.x - k.x, dz = c.b.z - k.z, d = hyp(dx, dz); if (d > c.spec.hl + 1.6) continue; fling(m, c, dx + (k.x1 - k.x0) * .1, dz + (k.z1 - k.z0) * .1, 7, 6.5); c.b.slick = Math.max(c.b.slick, .7); damage(m, c, RULES.order, by, null, null, [dx / (d || 1), dz / (d || 1)], 'order'); }
+  }
+  m.orders = m.orders.filter(k => !k.done);
 
   for (let i = 0; i < bodies.length; i++) for (let j = i + 1; j < bodies.length; j++) {
     const a = bodies[i], b = bodies[j]; if (a.rest && b.rest) continue;

@@ -1,8 +1,9 @@
-// The eight cars (and the parked ones), shaped after the real traffic of Beirut. Forward +x, up +y, right +z, metres.
+// The eight cars, the scooter (and the parked ones), shaped after the real traffic of Beirut. Forward +x, up +y, right +z, metres.
 import * as THREE from 'three';
 import { Kit } from './build.js';
 import { Skin, all, smax, curve, outline, onSide, onEnd, onPair, onTop, disc, sweep, wrap, emit, cut } from './sculpt.js';
 import { mapper } from './paintwork.js';
+import { bike } from './bike.js';
 
 const DARK = '#17181a', CH = '#cfd3d5', H = Math.PI / 2, abs = Math.abs;
 const WARM = '#fff4d6', AMBER = '#e8790c', RED = '#b01712';
@@ -53,7 +54,7 @@ const rect = (x0, x1, y0, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
 /** closed box with soft edges as its own painted solid */
 function block(k, [x0, x1], [y0, y1], W, r, color, mat = 'enamel', part = 'body', h = .2) { const m = (y0 + y1) / 2; const S = new Skin(k, (x, y, z) => all(r, x - x1, x0 - x, y - y1, y0 - y, abs(z) - W), [x0, x1, y0, y1, W], h); emit(k, S.T, mat, color, part); void m; }
 
-export const BUILD = {};
+export const BUILD = { scooter: bike };
 /** Old German three-box saloon. Everything on it was chrome once. */
 function saloon(k, taxi) {
   const W = .89, L = 2.36, M = setup(k, { xf: 1.47, xr: -1.35, r: .325, w: .2, z: W - .125, W, belt: .945, L, H: 1.45, plate: taxi ? ['SERVICE 2', .47, 1, 2.47, -2.47] : ['', .47, 1, 2.47, -2.47], smoke: [1.9, .95], style: 'cap', rim: taxi });
@@ -216,6 +217,7 @@ BUILD.hummer = (k, [a, b]) => {
 const q = (g, c, x, y, w, h) => { g.fillStyle = c; g.fillRect(x, y, w, h); }, star = (g, c, x, y, r) => { g.fillStyle = c; g.beginPath(); for (let i = 0; i < 10; i++) { const a = H + i * Math.PI / 5, R = i % 2 ? r * .42 : r; g.lineTo(x + Math.cos(a) * R, y + Math.sin(a) * R); } g.fill(); }, patch = (g, c, pts) => { g.fillStyle = c; g.beginPath(); pts.forEach(p => g.lineTo(...p)); g.fill(); };
 const blobs = (V, R, cols, n, s, dig) => { for (const v of ['side', 'top', 'front', 'rear']) V[v](g => { for (const c of cols) for (let i = 0; i < (v === 'side' ? n : n * .6); i++) { const x = (R() - .5) * 5.2, y = R() * 2.1, r = s * (.5 + R()); g.fillStyle = c; if (dig) { const u = .07; for (let j = 0; j < 9; j++) g.fillRect(Math.round((x + (R() - .5) * r * 2) / u) * u, Math.round((y + (R() - .5) * r) / u) * u, u * (1 + (R() * 4 | 0)), u * (1 + (R() * 2 | 0))); } else { g.beginPath(); for (let a = 0; a < 12; a++) { const t = a / 12 * 6.283, k = r * (.45 + R() * .75); g.lineTo(x + Math.cos(t) * k * 1.9, y + Math.sin(t) * k * .8); } g.fill(); } } }); };
 export const PAINT = {
+  scooter: [0, null],
   taxi: [.5, null], parked: [.55, null], fancy: [.03, null], suv: [.16, null],
   van: [1, V => { V.side(g => { patch(g, '#b9a06f', [[1.95, 1.1], [1.5, 1.72], [1.2, 1.95], [1.28, 1.7], [1.7, 1.14]]); patch(g, '#a58a5c', [[-2.3, .3], [-1.7, .3], [-1.75, .42], [-2.1, .52], [-2.35, .45]]); patch(g, '#8b8d8a', [[.95, .36], [1.0, .5], [.7, .55], [.66, .36]]); q(g, '#d9d6cb', -2.5, 1.8, 5, .3); }); V.front(g => { patch(g, '#b9a06f', [[.3, 1.02], [.62, 1.1], [.84, .98], [.8, .88], [.55, .93], [.34, .9]]); patch(g, '#b09566', [[0, .9], [.14, .98], [.2, .9], [.08, .86]]); }); V.top(g => { patch(g, '#b9a06f', [[1.9, .4], [2.3, .5], [2.2, .8], [1.8, .85]]); patch(g, '#a5a08f', [[-1, 0], [.4, 0], [.2, .5], [-.8, .4]]); }); }],
   bus: [.62, (V, g, [a, b]) => { V.side(g => { q(g, b, -4.2, .9, 8.4, .14); q(g, b, -4.2, 1.12, 5.6, .2); q(g, b, -4.2, 1.4, 5.6, .07); q(g, b, -4.2, 2.42, 6.6, .12); q(g, '#2f2c2a', -4.2, 0, 8.4, .68); for (const y of [.97, 1.22]) patch(g, a, [[-.6, y - .12], [-.35, y], [-.6, y + .12], [-.5, y]]); for (let i = 0; i < 3; i++) star(g, b, 1.28, .84 + i * .24, .085); q(g, b, 2.2, 1.0, 2, .1); q(g, b, 2.2, 1.34, 2, .3); q(g, a, 2.2, 1.4, 2, .025); patch(g, b, [[2.3, .7], [2.55, 1.0], [2.3, 1.0]]); }); V.top(g => { q(g, b, 2.1, 0, 2, .72); q(g, a, 2.1, .3, 2, .05); q(g, '#d8d2c4', -4.2, 0, 6.2, 1.35); }); V.front(g => { q(g, b, .0, .88, .3, .08); q(g, b, 0, 2.4, 1.3, .6); q(g, b, 0, 1.31, 1.2, .04); }); V.rear(g => { q(g, b, 0, .8, 1.3, .3); q(g, b, 0, 1.25, 1.3, .12); star(g, b, .6, 2.5, .09); q(g, b, 0, 2.42, .4, .1); }); }],
@@ -224,6 +226,7 @@ export const PAINT = {
   hummer: [.5, (V, g, [a, b, c, d, dig], R) => blobs(V, R, [b, c, d], dig ? 60 : 24, dig ? .3 : .34, dig), 1],
 };
 export const PAL = {
+  scooter: [['#85898a', '#0d7357'], ['#7c2420', '#0d7357'], ['#23406e', '#0d7357']],
   taxi: [['#dcc899'], ['#8c9a86'], ['#6f2a22']], fancy: [['#7d0d18', '#111114'], ['#3c6b48', '#111114'], ['#d9d8d4', '#1a1a1c']], suv: [['#4f86b6', '#1b1c1e'], ['#d6d8d8', '#1b1c1e'], ['#5c6266', '#1b1c1e']], van: [['#dcdad0'], ['#d3c9ac'], ['#a9b4b8']],
   bus: [['#e6e0d2', '#a8231c'], ['#e3dfd2', '#2f6a94'], ['#e6dfc8', '#3a6b45']], tow: [['#dc9d12', '#1c1c1e'], ['#d5d2c8', '#a32018'], ['#c46a1c', '#1c1c1e']], truck: [['#a3261f', '#cf9d2c', '#2a5488'], ['#2b5f3e', '#cf9d2c', '#a83226'], ['#2a4d84', '#d0a83c', '#a83226']],
   hummer: [['#6f7350', '#3a4a30', '#5b4630', '#1d1f19'], ['#7b8a72', '#3f5a4a', '#b39b72', '#232a22', 1], ['#b09a70', '#8a7350', '#6a5a40', '#5c6040']], parked: [['#7c868a'], ['#552423'], ['#c5bfae'], ['#2f4050'], ['#5f5d48']],
