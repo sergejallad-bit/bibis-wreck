@@ -17,7 +17,7 @@ export function drive(b, input, dt, powerMul = 1, topMul = 1, W = null) {
   let u = b.vx * c + b.vz * n, v = -b.vx * n + b.vz * c; // forward and sideways speed
   b.stun = Math.max(0, b.stun - dt); b.slick = Math.max(0, b.slick - dt);
   const onRoof = b.roof > 0;
-  const g0 = W ? W.ramp(b.x, b.z) : 0; b.air = b.y > g0 + 0.02 || b.vy > 0.05; b.block = 0;
+  b.air = b.y > 0.02 || b.vy > 0.05; b.block = 0;
   if (!b.air && !onRoof) {
     const ctl = b.stun > 0 ? 0.35 : 1, slick = b.slick > 0 ? 0.16 : 1;
     b.steer += clamp(input.steer - b.steer, -dt * 7.5, dt * 7.5);
@@ -58,13 +58,9 @@ export function drive(b, input, dt, powerMul = 1, topMul = 1, W = null) {
     const roof = W.roof(b.x, b.z, Y); if (Y + s.ht > roof) { b.y = Math.max(0, roof - s.ht - b.g); b.vy = Math.min(0, b.vy); }
   }
   void over;
-  let g = W ? W.ramp(b.x, b.z) : 0;
-  if (g > b.y + .45) { b.block = speed(b); b.x -= b.vx * dt * 1.5; b.z -= b.vz * dt * 1.5; b.vx *= -.25; b.vz *= -.25; g = W.ramp(b.x, b.z); } // the high end of a ramp is a wall
   let tilt = 0;
   if (!b.air && !onRoof) {
-    if (g > b.y) { b.climb = (g - b.y) / dt; b.y = g; tilt = Math.atan2(b.climb, Math.max(3, speed(b))) * Math.sign(u || 1); }
-    else if (b.y - g > .02) { if (b.climb > .5) { b.vy = Math.min(9, b.climb * 1.6 + Math.max(0, b.rise)); b.y = Math.max(b.y, g + .03); b.vp = -.35; b.air = true; b.jump = true; } else if (b.y - g < .3) { tilt = -Math.atan2((b.y - g) / dt, Math.max(3, speed(b))); b.y = g; } else b.air = true; b.climb = 0; }
-    else b.climb = 0;
+    if (b.y > .02) b.air = true;
   }
   // Hops, rolls and landings. Returns the landing speed when the car comes down hard.
   let land = 0;

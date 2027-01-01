@@ -1,7 +1,7 @@
 // The rules of a match. Pure state + step(inputs): no graphics, no clock, no Math.random,
 // so the same code can later run on a server for online play.
 import { clamp, hyp, rng } from './util.js';
-import { WORLD as W, LAYOUT, PROP_TYPES, SHOPS, RAMPS } from './world.js';
+import { WORLD as W, LAYOUT, PROP_TYPES, SHOPS } from './world.js';
 import { CARS, CAR_IDS, PARKED, BARRIER } from './cars.js';
 import { makeBody, drive, hitWalls, hitCars, fwd, speed } from './physics.js';
 import { makeBrain, aiInput } from './ai.js';
@@ -147,7 +147,7 @@ function powers(m, c) {
 
 function step(m, inputs) {
   m.events.length = 0; m.t += DT; const bodies = [...m.cars, ...m.parked].filter(c => !c.gone);
-  if (!m.blockT || m.t > m.blockT) { m.blockT = m.t + .4; m.blockers = bodies.filter(c => c.dead || c.parked).map(c => [c.b.x, c.b.z, c.b.g]).concat(RAMPS.map(r => [r.x, r.z])); }
+  if (!m.blockT || m.t > m.blockT) { m.blockT = m.t + .4; m.blockers = bodies.filter(c => c.dead || c.parked).map(c => [c.b.x, c.b.z, c.b.g]); }
   for (const k of m.parked) if (k.block && m.t > k.end) { k.gone = true; emit(m, 'unblock', { id: k.id, x: k.b.x, z: k.b.z }); } if (m.parked.some(k => k.block && k.gone)) m.parked = m.parked.filter(k => !k.block || !k.gone);
   for (const c of bodies) if (c.dead && m.t - c.deadT > RULES.wreckStays) { c.gone = true; emit(m, 'towed', { id: c.id }); }
   for (const c of m.cars) {

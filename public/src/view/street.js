@@ -2,7 +2,7 @@
 // cracked cement tiles, wooden poles that lean, far too many cables, and everything people drop.
 import * as THREE from 'three';
 import { CITY } from '../data/city.js';
-import { WORLD as W, SHOPS, POTHOLE, RAMPS, LAYOUT, CELL } from '../sim/world.js';
+import { WORLD as W, SHOPS, POTHOLE, LAYOUT, CELL } from '../sim/world.js';
 import { rng, hyp, clamp } from '../sim/util.js';
 import { sticksOut } from './face.js';
 import { TOUCH } from './device.js';
@@ -22,7 +22,7 @@ const Q = rng(4711), streets = CITY.roads.filter(r => r.c !== 'highway');
 function walk(step, f) { for (const r of streets) for (let i = 0; i + 1 < r.p.length; i++) { const [ax, az] = r.p[i], [bx, bz] = r.p[i + 1], l = hyp(bx - ax, bz - az), ux = (bx - ax) / l, uz = (bz - az) / l; for (let s = Q() * step; s < l; s += step * (.6 + Q() * .8)) f(ax + ux * s, az + uz * s, ux, uz, r.w); } }
 /** From the middle of the street sideways until the wall is `d` metres away. */
 function edge(x, z, nx, nz, d) { let t = 0; while (t < 13 && W.distSolid(x + nx * t, z + nz * t) > d) t += .2; return t < 13 && t > .5 ? [x + nx * t, z + nz * t] : null; }
-const dry = (x, z) => RAMPS.every(q => hyp(q.x - x, q.z - z) > 7) && SHOPS.every(s => hyp(s.x - x, s.z - z) > 9);
+const dry = (x, z) => SHOPS.every(s => hyp(s.x - x, s.z - z) > 9);
 
 /** Standing water: long ones in the gutters, round ones where the road sank. */
 export const PUDDLES = [], HOLES = [], PATCHES = [], BROKEN = [];

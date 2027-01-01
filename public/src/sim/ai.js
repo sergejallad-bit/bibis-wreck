@@ -4,13 +4,13 @@ import { WORLD as W } from './world.js';
 import { fwd, speed } from './physics.js';
 
 export const DRIVERS = [
-  { name: 'Abu Shortcut', trait: 'hunter', skill: .97, greed: .25, fear: .22, says: { hit: ['I know a shortcut. Through you.', 'Yalla, move!'], hurt: ['That was the good door!'], kill: ['Traffic solved.'] } },
-  { name: 'Tante Loulou', trait: 'grudge', skill: .9, greed: .45, fear: .3, says: { hit: ['I am telling your mother.', 'Eat something, you look thin!'], hurt: ['I will remember this. I remember everything.'], kill: ['Sahtein, habibi.'] } },
-  { name: 'Engineer Fadi', trait: 'planner', skill: .94, greed: .7, fear: .5, says: { hit: ['I calculated that.', 'I am an engineer, by the way.'], hurt: ['Structurally, this is fine.'], kill: ['As per my design.'] } },
-  { name: 'Ziad Knows-a-Guy', trait: 'coward', skill: .92, greed: .9, fear: .62, says: { hit: ['I know a guy who can fix that.', 'It was my cousin driving.'], hurt: ['Do you know who I know?!'], kill: ['I know a guy. He knew you.'] } },
-  { name: 'Cousin Toufic', trait: 'hunter', skill: .86, greed: .35, fear: .12, says: { hit: ['Relax, I have no licence.', 'My horn is broken, sorry!'], hurt: ['It is a rental!'], kill: ['Was that a red light?'] } },
-  { name: 'Madame Colette', trait: 'grudge', skill: .95, greed: .3, fear: .35, says: { hit: ['Pardon, chéri.', 'I have a hair appointment!'], hurt: ['My nails!'], kill: ['Bonjour, ça va, bye.'] } },
-  { name: 'Generator Georges', trait: 'planner', skill: .9, greed: .8, fear: .4, says: { hit: ['Five amps of pain!', 'Your subscription has expired.'], hurt: ['Power cut!'], kill: ['Lights out.'] } },
+  { name: 'Abou Takhrime', trait: 'hunter', skill: .97, greed: .25, fear: .22, says: { hit: ['Ba3ref takhrime. Btemro2 fik.', 'Yalla, zi7!'], hurt: ['Hayda el beb el mni7!'], kill: ['Khelset el 3aj2a.'] } },
+  { name: 'Tante Loulou', trait: 'grudge', skill: .9, greed: .45, fear: .3, says: { hit: ['Ra7 2oul la emmak!', 'Koul shi, shou d3if!'], hurt: ['Ma ra7 ensa. Ana ma bensa shi.'], kill: ['Sa7tein, 7abibi.'] } },
+  { name: 'El Mhandes Fadi', trait: 'planner', skill: .94, greed: .7, fear: .5, says: { hit: ['Hayde 7asebta.', 'Ana mhandes, 3a fekra.'], hurt: ['Hendesiyyan, ma fi shi.'], kill: ['Metel ma rasamta.'] } },
+  { name: 'Ziad el Wasta', trait: 'coward', skill: .92, greed: .9, fear: .62, says: { hit: ['Ba3ref wa7ad bisalle7a.', 'Ebn khalte ken 3am ysou2.'], hurt: ['Bta3rif ana min ba3ref?!'], kill: ['Ba3ref wa7ad. Ken ya3erfak.'] } },
+  { name: 'Toufic Ebn 3ammi', trait: 'hunter', skill: .86, greed: .35, fear: .12, says: { hit: ['Rou2, ma ma3e daftar.', 'Zammoure m3attal, sorry!'], hurt: ['Hayde ajar!'], kill: ['Kenet 7amra?'] } },
+  { name: 'Madame Colette', trait: 'grudge', skill: .95, greed: .3, fear: .35, says: { hit: ['Pardon, chéri.', '3ende maw3ed coiffeur!'], hurt: ['Dafiré!'], kill: ['Bonjour, ça va, bye.'] } },
+  { name: 'Georges el Moteur', trait: 'planner', skill: .9, greed: .8, fear: .4, says: { hit: ['Khamse ampère waja3!', 'Khelis eshterakak.'], hurt: ['Ra7et el kahraba!'], kill: ['Taffayna el daw.'] } },
 ];
 
 export function makeBrain(i) { return { who: DRIVERS[i % DRIVERS.length], goal: null, target: null, path: null, pi: 0, think: 0, stuck: 0, back: 0, backSteer: 0, mode: 'hunt', loop: 0 }; }
