@@ -4,7 +4,7 @@ import { WORLD as W } from './world.js';
 import { fwd, speed } from './physics.js';
 
 export const DRIVERS = [
-  { name: 'Abou Takhrime', trait: 'hunter', skill: .97, greed: .25, fear: .22, says: { hit: ['Ba3ref takhrime. Btemro2 fik.', 'Yalla, zi7!'], hurt: ['Hayda el beb el mni7!'], kill: ['Khelset el 3aj2a.'] } },
+  { name: 'Abou el Mashekel', trait: 'hunter', skill: .97, greed: .25, fear: .22, says: { hit: ['Ba3ref takhrime. Btemro2 fik.', 'Yalla, zi7!'], hurt: ['Hayda el beb el mni7!'], kill: ['Khelset el 3aj2a.'] } },
   { name: 'Tante Loulou', trait: 'grudge', skill: .9, greed: .45, fear: .3, says: { hit: ['Ra7 2oul la emmak!', 'Koul shi, shou d3if!'], hurt: ['Ma ra7 ensa. Ana ma bensa shi.'], kill: ['Sa7tein, 7abibi.'] } },
   { name: 'El Mhandes Fadi', trait: 'planner', skill: .94, greed: .7, fear: .5, says: { hit: ['Hayde 7asebta.', 'Ana mhandes, 3a fekra.'], hurt: ['Hendesiyyan, ma fi shi.'], kill: ['Metel ma rasamta.'] } },
   { name: 'Ziad el Wasta', trait: 'coward', skill: .92, greed: .9, fear: .62, says: { hit: ['Ba3ref wa7ad bisalle7a.', 'Ebn khalte ken 3am ysou2.'], hurt: ['Bta3rif ana min ba3ref?!'], kill: ['Ba3ref wa7ad. Ken ya3erfak.'] } },
