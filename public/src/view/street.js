@@ -6,6 +6,7 @@ import { WORLD as W, SHOPS, POTHOLE, RAMPS, LAYOUT, CELL } from '../sim/world.js
 import { rng, hyp, clamp } from '../sim/util.js';
 import { sticksOut } from './face.js';
 import { TOUCH } from './device.js';
+import { PORT_GLSL, PORT_LINES } from './port.js';
 import { groundTextures, canvas, tex, soften } from './textures.js';
 
 export const KERB = { d: 1.65, h: .15 };
@@ -80,13 +81,15 @@ export function ground2(scene) {
     Object.assign(s.uniforms, { tA: { value: T.asphalt }, nA: { value: T.asphaltN }, tS: { value: T.sett }, nS: { value: T.settN }, tC: { value: T.crack }, tN: { value: noise() }, tW: { value: wear() }, uSdf: { value: sdf }, uMask: { value: mask }, uO: { value: new THREE.Vector4(W.x0, W.z0, sx, sz) }, uHole: { value: new THREE.Vector3(POTHOLE.x, POTHOLE.z, POTHOLE.r) } }); s.vertexShader = 'varying vec3 vW, vUp;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = position; vUp = normal;');
     s.fragmentShader = 'varying vec3 vW, vUp; uniform sampler2D tN,tA,nA,tS,nS,tC,tW,uSdf,uMask; uniform vec4 uO; uniform vec3 uHole; vec3 gN; float gR, gM; float N(vec2 q) { return texture2D(tN, q * .5).r; }\n' + s.fragmentShader.replace('#include <map_fragment>', `
         vec2 g = (vW.xz - uO.xy) / uO.zw, p = vW.xz; float inb = step(0., g.x) * step(g.x, 1.) * step(0., g.y) * step(g.y, 1.); float d = mix(-1., texture2D(uSdf, g).r * 6. - 1., inb); vec3 m = texture2D(uMask, g).rgb * inb, wr = texture2D(tW, g).rgb * inb;
+        ${PORT_GLSL}
         float macro = texture2D(tA, p * .021).r * 1.5 + texture2D(tS, p * .0071).r * .5; vec3 a = texture2D(tA, p / 6.).rgb, an = texture2D(nA, p / 6.).rgb, q = texture2D(tS, p / 3.4).rgb, qn = texture2D(nS, p / 3.4).rgb;
         float n1 = N(p * .13), n2 = N(p * .031 + .4), cr = texture2D(tC, p / 3.1).r, road = smoothstep(.35, .5, m.r + step(.3, wr.r) * .6); cr *= road; q *= vec3(.25, .265, .285) * (.75 + n1); q *= mix(1., .7, smoothstep(.3, .42, n2));
         a = a * 1.45 + .03; a *= 1. - .42 * smoothstep(.31, .4, N(p * .057 + .17)) - .25 * smoothstep(.3, .36, N(vec2(p.x * .4 + p.y * .11, p.y * .09))); a *= mix(vec3(1.), vec3(.5, .5, .53), smoothstep(.2, .3, wr.r)); float seam = smoothstep(.12, .3, wr.r) * (1. - smoothstep(.3, .5, wr.r)); a *= 1. - seam * .5; // repairs on repairs
         a = mix(a, vec3(.035, .033, .03), cr * smoothstep(.08, .45, wr.g + (n2 - .3) * 1.6) * .92); a = mix(a, vec3(.93, .88, .74) * (.5 + n1), min(1., m.g * 1.7) * smoothstep(.02, .12, a.r) * smoothstep(.16, .3, n1 * .6 + n2 * .5) * .8);
-        vec3 col = mix(q, a, road), nn = mix(qn, an, road); float dirt = 1. - smoothstep(-.25, 0., d); col = mix(col, mix(vec3(.36, .37, .15), vec3(.62, .58, .5), smoothstep(0., 9., -p.y - 30. - max(0., (p.x + 60.) * .62))) * (.55 + a.r * 2.), dirt);
+        vec3 col = mix(q, a, road), nn = mix(qn, an, road); float dirt = 1. - smoothstep(-.25, 0., d); yard *= dirt; if (pe > 0.) nn = mix(nn, an, yard); col = mix(col, mix(vec3(.36, .37, .15) * (.55 + a.r * 2.), mix(vec3(.15, .147, .14), a * vec3(1.22, 1.2, 1.15), .6), yard), dirt);
         float open = smoothstep(.4, .52, wr.b + (n1 - .3)); col = mix(col, vec3(.105, .08, .056) * (.3 + a.r * 6.), open); col *= 1. - .45 * smoothstep(.22, .4, wr.b) * (1. - open); // potholes show the gravel underneath
         float hd = length(p - uHole.xy) + (texture2D(tA, p / 6.).r - .3) * 1.6; float hole = 1. - smoothstep(uHole.z - .25, uHole.z, hd); col = mix(col, vec3(.045, .038, .03), hole); col *= 1. - .5 * (smoothstep(uHole.z + .5, uHole.z, hd) - hole);
+        if (yard > 0.) ${PORT_LINES}
         float gut = 1. - smoothstep(0., .9, abs(d - 1.75)); col *= (.72 + macro * .62) * (1. - .3 * gut); float dust = (1. - smoothstep(1.7, 3.6, d + (n1 - .3) * 5.)) * (1. - dirt); col = mix(col, vec3(.31, .25, .17) * (.6 + n1 * 1.2), dust * .34);
         float wet = smoothstep(.1, .34, m.b + (n1 - .3) * .7), pud = smoothstep(.4, .47, m.b + (n1 - .3) * .8 + (n2 - .3) * .5); col *= 1. - .5 * wet; col = mix(col, vec3(.1, .098, .09), pud);
         diffuseColor.rgb *= col; gN = mix(nn, vec3(.5, .5, 1.), max(pud * .985, smoothstep(.03, .25, length(fwidth(p))))); gR = mix(mix(mix(.5, .92, road), .42, wet), .035, pud); gM = pud * .42;`)

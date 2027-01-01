@@ -15,6 +15,7 @@ import { TOUCH, WEAK, density, REACH, turned, spot, VW, VH, words } from './devi
 import { thumbs, taps, setupTouch } from './touch.js';
 import { CITY } from '../data/city.js';
 import { buildCity, kerb, lod } from './city.js';
+import { portTick } from './port.js';
 import { BarrierView, CarView } from './carmodels.js';
 import { Fx } from './fx.js';
 import { Spectacle, TINT } from './spectacle.js';
@@ -225,7 +226,7 @@ function advance(dt) {
   if (mode === 'play' || mode === 'watch' || mode === 'demo') { slow = Math.max(0, slow - dt); acc += dt * PACE * (slow > 0 ? .28 : 1); let n = 0; while (acc >= DT && n++ < 7) { acc -= DT; stepSim(); } if (n >= 7) acc = 0; a = acc / DT; }
   for (const c of match.cars) { const v = views.get(c.id); if (c.gone) continue; const b = blend(c, v, a); v.vis = b; v.update(b, dt, mode === 'menu' ? 0 : c.steerIn || 0, groundOf(b)); stage.y = b.g + .8; if (mode !== 'menu') trail(c, v, b, dt); }
   for (const c of match.parked) if ((!c.rest || c.block) && !c.gone && parkedViews.has(c.id)) { const v = parkedViews.get(c.id); { const q = blend(c, v, a); v.update(q, dt, 0, groundOf(q)); stage.y = q.g + .8; } if (c.fire > 0) burnFx(c, v, dt); }
-  ropes(); show.update(dt, camera); fx.update(dt, mode === 'menu' ? [] : match.coins); for (const p of info.spanners) p.rotation.y = fx.time * 1.1; match.shops.forEach((sh, i) => { const g = info.shopRings[i], busy = sh.user; g.material.color.setRGB(...(busy ? [3, 2.1, .3] : sh.ready <= match.t ? [.4, 2.6, .9] : [2.4, .35, .25])); g.scale.setScalar(1 + Math.sin(fx.time * 4) * .02); if (busy && Math.random() < dt * 14) { const c = match.byId[busy]; stage.y = c.b.g + .8; fx.sparks(c.b.x + (Math.random() - .5) * 2, 1, c.b.z + (Math.random() - .5) * 2, 7, 4); if (near(c.b.x, c.b.z) > .2 && Math.random() < .3) snd.wrench(); } });
+  ropes(); portTick(dt); show.update(dt, camera); fx.update(dt, mode === 'menu' ? [] : match.coins); for (const p of info.spanners) p.rotation.y = fx.time * 1.1; match.shops.forEach((sh, i) => { const g = info.shopRings[i], busy = sh.user; g.material.color.setRGB(...(busy ? [3, 2.1, .3] : sh.ready <= match.t ? [.4, 2.6, .9] : [2.4, .35, .25])); g.scale.setScalar(1 + Math.sin(fx.time * 4) * .02); if (busy && Math.random() < dt * 14) { const c = match.byId[busy]; stage.y = c.b.g + .8; fx.sparks(c.b.x + (Math.random() - .5) * 2, 1, c.b.z + (Math.random() - .5) * 2, 7, 4); if (near(c.b.x, c.b.z) > .2 && Math.random() < .3) snd.wrench(); } });
   marks();
   if (mode === 'menu') menuCam(dt); else { chase(dt); hud(dt); sounds(); }
 }

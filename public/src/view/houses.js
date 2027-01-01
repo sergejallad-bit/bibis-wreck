@@ -6,6 +6,7 @@ import { WORLD as W, SHOPS, CELL } from '../sim/world.js';
 import { hyp, clamp } from '../sim/util.js';
 import { Face, lin, mul, jut, LIFT } from './face.js';
 import { landmark } from './city.js';
+import { isPort } from './port.js';
 import { SIGN_COUNT, text } from './textures.js';
 
 const L = a => a.map(h => lin(h));
@@ -30,7 +31,9 @@ export function split(list, R) {
   return out;
 }
 
-export function houses(list, B, R, ctx) {
+/** The port draws its own buildings. The old outlines still roll the dice, so that every other house keeps its look. */
+const nothing = new Proxy({}, { get: () => ({ quad() {}, tri() {} }) });
+export function houses(list, B0, R, ctx) {
   const { people, pots, tanks, dishes, faces, huts, vines, scene } = ctx, pick = a => a[(R() * a.length) | 0]; let sign = 0, paper = 0;
   const shade = (c, k = .1) => { const t = 1 - k + R() * k * 2; return [c[0] * t, c[1] * t, c[2] * t]; };
   const cellUv = i => { const u = (i % 4) / 4, v = 1 - (((i / 4) | 0) + 1) / 4; return [u + .03, v + .012, u + .22, v + .185]; };
@@ -41,7 +44,7 @@ export function houses(list, B, R, ctx) {
     // A house on a slope: the ground floor follows the upper end of the street, a plain plinth fills what opens below.
     let hi = -1e9, lo = 1e9, sum = 0, ns = 0; Q.forEach((p, i) => { const q = Q[(i + 1) % Q.length], l = hyp(q[0] - p[0], q[1] - p[1]) || 1, nx = (q[1] - p[1]) / l, nz = -(q[0] - p[0]) / l, mx = (p[0] + q[0]) / 2, mz = (p[1] + q[1]) / 2, str = near && l > 2 && Math.max(W.wall(mx + nx, mz + nz), W.wall(mx - nx, mz - nz)) > .25; for (const t of [0, .5]) { const y = W.land(p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t); lo = Math.min(lo, y); hi = Math.max(hi, y); if (str) { const a = W.land(p[0], p[1]), b = W.land(q[0], q[1]); sum += (Math.max(a, b) * .7 + Math.min(a, b) * .3) * l; ns += l; } } });
     LIFT.y = ns ? sum / ns : lo + (hi - lo) * .5; const base = LIFT.y, drop = base - lo + .6, lists = [people, pots, tanks, dishes, huts, vines], had = lists.map(l => l.length);
-    const cx = Q.reduce((s, p) => s + p[0], 0) / Q.length, cz = Q.reduce((s, p) => s + p[1], 0) / Q.length, size = Math.abs(area) / 2, port = cz < -115 && b.d > 14, sacred = b.s;
+    const cx = Q.reduce((s, p) => s + p[0], 0) / Q.length, cz = Q.reduce((s, p) => s + p[1], 0) / Q.length, size = Math.abs(area) / 2, port = cz < -115 && b.d > 14, sacred = b.s, gone = isPort(cx, cz), B = gone ? nothing : B0;
     const u0 = R(), style = sacred ? 'sacred' : port ? 'port' : (b.f || 0) > 7 ? 'modern' : u0 < .36 ? 'old' : u0 < .7 ? 'mandate' : u0 < .9 ? 'deco' : 'modern';
     const floors = sacred ? 2 : port ? 3 : Math.min(18, b.f || (size < 50 ? 2 + (R() * 2 | 0) : style === 'old' ? 3 + (R() * 1.6 | 0) : style === 'modern' ? 5 + (R() * 4 | 0) : 4 + (R() * 2.4 | 0))), G = 4.4, FH = sacred ? 5 : style === 'old' ? 3.9 : style === 'mandate' ? 3.55 : 3.2, H = G + (floors - 1) * FH;
     const col = shade(sacred ? lin('#d6c49a') : port ? lin('#aab0b0') : style === 'modern' ? pick(L(['#d8d2c4', '#c4beb0', '#b4b3ac', '#dcd0ba'])) : pick(PLASTER), .07), trim = sacred ? lin('#ded0ae') : style === 'old' && R() < .5 ? pick(STONE) : R() < .7 ? shade(CREAM) : mul(col, 1.18), shut = pick(SHUT), frame = R() < .45 ? lin('#ddd5c3') : lin('#4a3222'), stone = pick(STONE), fabric = pick(FABRIC), stoneG = style === 'old' || (style === 'mandate' && R() < .55), hip = style === 'old' && size < 520 && Q.length < 11 && R() < .6, winW = 1 + R() * .25, arched = R() < .5, rot = R();
@@ -57,7 +60,7 @@ export function houses(list, B, R, ctx) {
     const shape = Q.map(p => new THREE.Vector2(p[0], p[1])), inn = hip ? .52 : 0, ry = hip ? H + 1.5 + Math.sqrt(size) * .11 : H + .08; for (const t of THREE.ShapeUtils.triangulateShape(shape, [])) { const v = t.map(i => [Q[i][0] + (cx - Q[i][0]) * inn, ry, Q[i][1] + (cz - Q[i][1]) * inn]), cr = (v[1][0] - v[0][0]) * (v[2][2] - v[0][2]) - (v[1][2] - v[0][2]) * (v[2][0] - v[0][0]); B.wall.tri(cr > 0 ? [v[0], v[2], v[1]] : v, [0, 1, 0], hip ? lin('#a2542f') : lin(port ? '#868b8b' : '#a79d8a')); }
     if (!hip && !sacred && !port && b.d < 90) { for (let j = 0; j < 2 + size / 120; j++) { const p = pick(Q), t = .2 + R() * .5, at = k => [p[0] + (cx - p[0]) * k, H + .1, p[1] + (cz - p[1]) * k]; if (R() < .75) tanks.push(at(t)); if (R() < .8) dishes.push(at(t * 1.5)); } if (size > 60) huts.push([cx + (R() - .5) * 2, H, cz + (R() - .5) * 2, rot * 6]); }
     if (sacred && size > 60) landmark(scene, b, cx, cz, H, size);
-    lists.forEach((l, i) => { for (let j = had[i]; j < l.length; j++) l[j][1] += base - W.land(l[j][0], l[j][2]); });
+    if (gone) lists.forEach((l, i) => { l.length = had[i]; }); lists.forEach((l, i) => { for (let j = had[i]; j < l.length; j++) l[j][1] += base - W.land(l[j][0], l[j][2]); });
 
     /** One street front: every column of the grid keeps its role from the first floor to the roof. */
     function facade(F, len, bays, bw) {
