@@ -14,7 +14,7 @@ export const CARS = {
     cooldown: 20, duration: 5, bars: { Speed: 5, Armour: 1, Agility: 5, Punch: 2 },
   },
   suv: {
-    name: 'Dof3a w 84 2est', mass: 1500, hl: 2.18, hw: .93, ht: 1.68, base: 2.63,
+    name: 'Kello bel Ta2sit', mass: 1500, hl: 2.18, hw: .93, ht: 1.68, base: 2.63,
     accel: 16.5, top: 30, brake: 24, grip: 16.5, steer: .6, armor: 1.5, nose: 1.15,
     power: 'assist', powerName: 'Driver Assist', powerText: 'For 6 seconds the car rolls out of the way of anything about to hit you, and your own hits launch people.',
     cooldown: 17, duration: 6, bars: { Speed: 4, Armour: 3, Agility: 4, Punch: 3 },
