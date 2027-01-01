@@ -1,11 +1,12 @@
 // What is on the paint: liveries, sun, dust, rust, scratches. One picture per car, seen from the side, the top and both ends.
+import { TOUCH } from './device.js';
 import * as THREE from 'three';
 import { canvas } from './textures.js';
 import { rng } from '../sim/util.js';
 
 const SZ = 1.35; // half width reserved for the top and for each end, in metres
 /** Sizes of the picture of one car; L half length, H height. */
-export const sheet = (L, H) => { const l = L + .12, h = H + .1, S = Math.min(330, 1760 / (2 * l)); return { l, h, S, w: Math.ceil(2 * l * S), t: Math.ceil((2 * h + SZ) * S) }; };
+export const sheet = (L, H) => { const l = L + .12, h = H + .1, S = Math.min(330, 1760 / (2 * l)) * (TOUCH ? .7 : 1); return { l, h, S, w: Math.ceil(2 * l * S), t: Math.ceil((2 * h + SZ) * S) }; };
 /** Flat projection from the nearest of side, top, front and rear. */
 export const mapper = (L, H) => { const { l, h, S, w, t } = sheet(L, H); return g => {
   const p = g.attributes.position.array, n = g.attributes.normal.array, u = g.attributes.uv.array; for (let i = 0, k = 0; i < p.length; i += 9, k += 6) { const a = n[i] + n[i + 3] + n[i + 6], b = n[i + 1] + n[i + 4] + n[i + 7], c = Math.abs(n[i + 2] + n[i + 5] + n[i + 8]), side = c >= Math.abs(a) * .9 && c >= Math.abs(b), top = !side && Math.abs(b) > Math.abs(a);

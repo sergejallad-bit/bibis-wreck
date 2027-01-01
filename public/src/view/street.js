@@ -5,6 +5,7 @@ import { CITY } from '../data/city.js';
 import { WORLD as W, SHOPS, POTHOLE, RAMPS, LAYOUT, CELL } from '../sim/world.js';
 import { rng, hyp, clamp } from '../sim/util.js';
 import { sticksOut } from './face.js';
+import { TOUCH } from './device.js';
 import { groundTextures, canvas, tex, soften } from './textures.js';
 
 export const KERB = { d: 1.65, h: .15 };
@@ -33,7 +34,7 @@ let noiseTex; export function noise() {
 
 /** One picture of the whole district. Red: repairs, green: crazed surface, blue: broken through. */
 let wearTex; function wear() {
-  if (wearTex) return wearTex; const sx = W.w * CELL, sz = W.h * CELL, [c, g] = canvas(4096, Math.round(4096 * sz / sx)), k = 4096 / sx; g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height); g.globalCompositeOperation = 'lighter';
+  if (wearTex) return wearTex; const sx = W.w * CELL, sz = W.h * CELL, S = TOUCH ? 2048 : 4096, [c, g] = canvas(S, Math.round(S * sz / sx)), k = S / sx; g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height); g.globalCompositeOperation = 'lighter';
   const soft = (x, z, r, col, a = 1) => { const X = (x - W.x0) * k, Y = (z - W.z0) * k, q = g.createRadialGradient(X, Y, 0, X, Y, r * k); q.addColorStop(0, `rgba(${col},${a})`); q.addColorStop(.55, `rgba(${col},${a * .6})`); q.addColorStop(1, `rgba(${col},0)`); g.fillStyle = q; g.fillRect(X - r * k, Y - r * k, 2 * r * k, 2 * r * k); };
   for (const p of PATCHES) { g.save(); g.translate((p.x - W.x0) * k, (p.z - W.z0) * k); g.rotate(p.a); g.fillStyle = `rgba(255,0,0,${p.k})`; g.fillRect(-p.l * k / 2, -p.w * k / 2, p.l * k, p.w * k); g.restore(); }
   walk(11, (x, z, ux, uz, w) => { const o = (Q() - .5) * w * 1.8; soft(x - uz * o, z + ux * o, 1.5 + Q() * 3.5, '0,255,0', .5 + Q() * .5); });
@@ -64,7 +65,7 @@ export function kerbs(scene) {
 
 export function ground2(scene) {
   const T = groundTextures.cache ??= groundTextures(), sx = W.w * CELL, sz = W.h * CELL, px = new Uint8Array(W.w * W.h); for (let i = 0; i < px.length; i++) px[i] = clamp((W.solid[i] + 1) / 6 * 255, 0, 255); const sdf = new THREE.DataTexture(px, W.w, W.h, THREE.RedFormat); sdf.magFilter = sdf.minFilter = THREE.LinearFilter; sdf.needsUpdate = true;
-  const [c, g] = canvas(4096, Math.round((4096 * sz) / sx)), k = 4096 / sx, X = p => (p[0] - W.x0) * k, Y = p => (p[1] - W.z0) * k; g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height); g.lineJoin = 'round'; const off = (p, o) => p.map((q, i) => { const a = p[Math.max(0, i - 1)], b = p[Math.min(p.length - 1, i + 1)], l = hyp(b[0] - a[0], b[1] - a[1]) || 1; return [q[0] - (b[1] - a[1]) / l * o, q[1] + (b[0] - a[0]) / l * o]; });
+  const S = TOUCH ? 2048 : 4096, [c, g] = canvas(S, Math.round((S * sz) / sx)), k = S / sx, X = p => (p[0] - W.x0) * k, Y = p => (p[1] - W.z0) * k; g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height); g.lineJoin = 'round'; const off = (p, o) => p.map((q, i) => { const a = p[Math.max(0, i - 1)], b = p[Math.min(p.length - 1, i + 1)], l = hyp(b[0] - a[0], b[1] - a[1]) || 1; return [q[0] - (b[1] - a[1]) / l * o, q[1] + (b[0] - a[0]) / l * o]; });
   const line = (p, wd, col, dash) => { g.strokeStyle = col; g.lineWidth = wd * k; g.setLineDash(dash ? dash.map(d => d * k) : []); g.beginPath(); p.forEach((q, i) => (i ? g.lineTo(X(q), Y(q)) : g.moveTo(X(q), Y(q)))); g.stroke(); }, order = ['lane', 'side', 'main', 'highway'];
   for (const o of order) for (const r of CITY.roads) if (r.c === o) line(r.p, r.w * 2 + 1.5, r.n === 'Gouraud' ? '#000' : o === 'highway' ? '#f80000' : '#f00000'); g.globalCompositeOperation = 'lighter'; for (const r of CITY.roads) { if (r.c === 'highway') { for (const s of [-1, 1]) { for (const o of [5.2, 9.4]) line(off(r.p, s * o), .32, '#0f0', [4, 6]); line(off(r.p, s * 1.3), .3, '#0f0'); line(off(r.p, s * 13.6), .3, '#0f0'); } } else if (r.c === 'main') line(r.p, .28, '#0f0', [2.4, 3]); }
   for (const r of CITY.roads) if (r.c === 'side') for (const e of [0, 1]) { const p = e ? r.p.at(-1) : r.p[0], q = e ? r.p.at(-2) : r.p[1], l = hyp(q[0] - p[0], q[1] - p[1]), ux = (q[0] - p[0]) / l, uz = (q[1] - p[1]) / l; for (let j = -4; j <= 4; j++) { const cx = p[0] + ux * 9.5 - uz * j * .95, cz = p[1] + uz * 9.5 + ux * j * .95; line([[cx - ux * 1.5, cz - uz * 1.5], [cx + ux * 1.5, cz + uz * 1.5]], .5, '#0f0'); } }

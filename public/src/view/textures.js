@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { rng } from '../sim/util.js';
 
 export function canvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d', { willReadFrequently: true })]; }
-export function tex(c, srgb = true, repeat = true, aniso = 16) {
+export function tex(c, srgb = true, repeat = true, aniso = 8) {
   const t = new THREE.CanvasTexture(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace; if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = aniso; return t;
 }
 /** Cut-out pictures and things close to the camera, without jagged edges: how much of a pixel is covered goes to the graphics card.

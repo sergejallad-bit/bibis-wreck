@@ -13,7 +13,7 @@ export { KERB, kerb } from './street.js';
 
 /** Small things far away are switched off; see lod() */
 const LOD = [];
-export function lod(x, z) { for (const o of LOD) o.m.visible = hyp(o.x - x, o.z - z) < o.far; }
+export function lod(x, z, k = 1) { for (const o of LOD) o.m.visible = hyp(o.x - x, o.z - z) < o.far * k; }
 
 /** Collects triangles, split in tiles so that the camera only draws what it can see. */
 class Batch {
