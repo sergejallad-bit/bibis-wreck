@@ -22,6 +22,10 @@ export function crash(v, vol) { if (!ctx || vol < .02) return; const k = Math.mi
 export function boom(vol) { if (!ctx || vol < .02) return; burst(420, .5, 1.5, vol * 1.7, 'lowpass', 35); tone(80, .8, vol * 1.3, 'sine', 24); burst(3000, .8, .35, vol * .5); }
 export function clatter(vol) { if (!ctx || vol < .03) return; burst(1500, 1.5, .12, vol * .5); for (let i = 0; i < 3; i++) tone(400 + Math.random() * 900, .08, vol * .12, 'triangle', 250, i * .05); }
 export function coin(n = 1) { if (!ctx) return; for (let i = 0; i < Math.min(5, n); i++) { tone(1175, .09, .13, 'square', 1175, i * .07); tone(1568, .22, .12, 'square', 1568, .06 + i * .07); } }
+/** The repair shops are about to blow up. */
+export function alarm(vol) { if (!ctx || vol < .02) return; for (let i = 0; i < 4; i++) { tone(880, .24, vol * .3, 'square', 620, i * .5); tone(620, .24, vol * .3, 'square', 880, i * .5 + .25); } }
+export function blip(vol) { if (!ctx || vol < .02) return; tone(1320, .05, vol * .2, 'square', 1320); tone(1760, .07, vol * .2, 'square', 1760, .07); }
+export function hacked() { if (!ctx) return; for (let i = 0; i < 7; i++) tone([523, 784, 659, 1047, 880, 1319, 1568][i], .06, .12, 'square', 1, i * .07); }
 export function deny() { if (!ctx) return; tone(190, .14, .2, 'square', 150); tone(150, .2, .2, 'square', 110, .13); }
 export function ready() { if (!ctx) return; tone(660, .1, .12, 'triangle'); tone(990, .2, .12, 'triangle', 990, .09); }
 export function wrench() { if (!ctx) return; for (let i = 0; i < 5; i++) burst(3200, 6, .05, .35, 'bandpass', 2600); tone(1900, .07, .08, 'square', 1500); }

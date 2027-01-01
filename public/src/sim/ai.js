@@ -32,8 +32,10 @@ function think(m, c) {
   const br = c.brain, w = br.who, b = c.b; br.think = .42 + m.R() * .25;
   const t = chooseTarget(m, c); br.target = t ? t.id : null;
   const price = m.price(c), shops = m.shops.filter(s => s.ready <= m.t + 3 && (!s.user || s.user === c.id)).sort((p, q) => hyp(p.x - b.x, p.z - b.z) - hyp(q.x - b.x, q.z - b.z)), shopFree = shops.length > 0;
+  const H = m.hack; if (br.mode === 'flee') { if (H.state === 'armed') return; br.mode = 'hunt'; }
   if (c.repairing && c.hp < 97) { br.mode = 'repair'; return; }
   if ((c.crit || c.hp < w.fear * 100) && c.tokens >= price && shopFree) { br.mode = 'repair'; br.goal = [shops[0].x, shops[0].z, null]; }
+  else if (H.state === 'out' && c.hp > 30 && hyp(H.x - b.x, H.z - b.z) < 130 + w.greed * 130 && !(t && hyp(t.b.x - b.x, t.b.z - b.z) < 13)) { br.mode = 'coin'; br.goal = [H.x, H.z, H.g]; }
   else {
     let coin = null, cd = 1e9;
     for (const k of m.coins) if (k.on && !k.air) { const d = hyp(k.x - b.x, k.z - b.z) + (Math.abs(k.g - b.g) > 2.5 ? 70 : 0); /* on the other level: a long way round */ if (d < cd) { cd = d; coin = k; } }
@@ -46,6 +48,10 @@ function think(m, c) {
 
 export function aiInput(m, c, dt) {
   const br = c.brain, b = c.b, inp = { throttle: 0, steer: 0, hand: 0, power: 0 }, v = speed(b), [fx, fz] = fwd(b);
+  if (m.hack.state === 'armed' && m.hack.caught.some(q => q[0] === c.id)) { // the shop is about to blow up: some notice sooner than others
+    if (br.alarm == null) br.alarm = m.t + .12 + m.R() * .5 + (1 - br.who.skill) * 1.2;
+    if (m.t > br.alarm && br.mode !== 'flee') { let bs = -1e9; br.mode = 'flee'; for (let i = 0; i < 24; i++) { const h = i * .2618, x = b.x + Math.cos(h) * 18, z = b.z + Math.sin(h) * 18; if (!W.clear(b.x, b.z, x, z, 1.1, b.g, b.g)) continue; const s = Math.cos(h - b.h); if (s > bs) { bs = s; br.goal = [x, z, b.g]; } } br.path = br.goal ? [br.goal] : null; br.pi = 0; br.think = 9; }
+  } else if (br.alarm != null) { br.alarm = null; br.think = 0; }
   br.think -= dt; if (br.think <= 0) think(m, c);
   let gx = b.x + fx * 10, gz = b.z + fz * 10; const t = br.target && m.byId[br.target];
   const direct = br.mode === 'hunt' && t && hyp(t.b.x - b.x, t.b.z - b.z) < 34 ? t : null;
@@ -87,6 +93,7 @@ export function aiInput(m, c, dt) {
 }
 
 function finish(m, c, inp, t) {
+  if (m.hack.by === c.id && m.hack.state === 'held' && !c.repairing) { const L = m.shops.filter(s => s.user && s.user !== c.id), fresh = L.some(s => s.progress < .4); if (L.length && (L.length > 1 ? m.R() < .08 : fresh && m.R() < (c.brain.who.trait === 'planner' ? .008 : .02))) inp.hack = 1; }
   if (c.charge >= 1 && !c.active && t && !c.repairing) {
     const d = hyp(t.b.x - c.b.x, t.b.z - c.b.z) + (Math.abs(t.b.g - c.b.g) > 3 ? 99 : 0), p = c.spec.power;
     const [fx, fz] = fwd(c.b), dx = t.b.x - c.b.x, dz = t.b.z - c.b.z, behind = m.cars.some(o => { if (o === c || o.dead || Math.abs(o.b.g - c.b.g) > 3) return false; const x = o.b.x - c.b.x, z = o.b.z - c.b.z, l = hyp(x, z); return l < 17 && (x * fx + z * fz) / l < -.6; }), close = -((t.b.vx - c.b.vx) * dx + (t.b.vz - c.b.vz) * dz) / (d || 1);

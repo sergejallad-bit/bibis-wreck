@@ -7,7 +7,7 @@ import { makeBody, drive, hitWalls, hitCars, fwd, speed } from './physics.js';
 import { makeBrain, aiInput } from './ai.js';
 
 export const DT = 1 / 60;
-export const RULES = { dmg: .34, wall: .22, maxHit: 48, wreckStays: 22, lastLegs: 34, burnDown: 1.25, desperate: 1.35, resetWait: 4, closing: 420, tokensPerWreck: 5, coinCount: 38, coinBack: 14, repairTime: 4, repairHeal: 60, repairWait: 14, priceStart: 3, priceStep: 2, boostPrice: 3, creditTime: 7, aiVsHuman: .8 };
+export const RULES = { dmg: .34, wall: .22, maxHit: 48, wreckStays: 22, lastLegs: 34, burnDown: 1.25, desperate: 1.35, resetWait: 4, closing: 420, tokensPerWreck: 5, coinCount: 38, coinBack: 14, repairTime: 4, repairHeal: 60, repairWait: 14, priceStart: 3, priceStep: 2, boostPrice: 3, hackFrom: 45, hackTo: 85, hackWarn: 2, hackReach: 11, creditTime: 7, aiVsHuman: .8 };
 
 /** opts: {seed, players:[{car, human?, name?, color}]} */
 export function createMatch(opts) {
@@ -26,6 +26,7 @@ export function createMatch(opts) {
   L.parked.forEach((p, i) => { const c = { id: 'p' + i, parked: true, spec: PARKED, v: p.v, b: makeBody(PARKED, p.x, p.z, p.h, W.at(p.x, p.z)), hp: 60, dead: false, zones: { front: 0, rear: 0, left: 0, right: 0 } }; c.rest = true; m.parked.push(c); m.byId[c.id] = c; });
   L.coins.forEach(([x, z, y, ramp, g]) => m.coins.push({ x, z, y, g: g ?? W.at(x, z), ramp, air: ramp >= 0, on: ramp >= 0, at: 0, n: ramp >= 0 ? 2 : 1 }));
   for (let i = 0; i < RULES.coinCount; i++) lightCoin(m);
+  m.hack = { state: 'wait', at: RULES.hackFrom + R() * (RULES.hackTo - RULES.hackFrom), x: 0, z: 0, g: 0, mx: 0, mz: 0, by: null, until: 0, caught: [] };
   m.price = c => RULES.priceStart + c.repairs * RULES.priceStep;
   m.alive = () => m.cars.filter(c => !c.dead);
   m.step = inputs => step(m, inputs || {});
@@ -81,6 +82,7 @@ function wreck(m, c, by) {
   c.place = m.alive().length + 1;
   if (k) { k.wrecks++; k.tokens += RULES.tokensPerWreck; }
   for (let i = 0; i < Math.min(6, c.tokens); i++) { const a = i * 1.05 + m.R(), x = c.b.x + Math.cos(a) * 3, z = c.b.z + Math.sin(a) * 3; if (W.dist(x, z, c.b.g + .5) > .6) m.coins.push({ x, z, y: 1, g: W.at(x, z, c.b.g + .5), on: true, n: 1, drop: true }); }
+  if (m.hack.by === c.id && m.hack.state === 'held') dropPhone(m, c.b.x, c.b.z, c.b.g);
   c.tokens = 0; emit(m, 'wreck', { id: c.id, by: k ? k.id : null });
   const left = m.alive(); if (left.length <= 1 && !m.over) { m.over = true; m.winner = left[0] ? left[0].id : c.id; if (left[0]) left[0].place = 1; emit(m, 'over', { winner: m.winner }); }
 }
@@ -160,7 +162,7 @@ function step(m, inputs) {
       if (c.crit && !c.repairing) { c.last -= RULES.burnDown * DT; if (c.last <= 0) { wreck(m, c, null); continue; } }
       c.charge = Math.min(1, c.charge + (c.active ? 0 : DT / c.spec.cooldown));
       if (inp.power && !c.powerHeld) usePower(m, c); c.powerHeld = !!inp.power;
-      if (inp.boost && !c.boostHeld && c.charge < 1 && !c.active && c.tokens >= RULES.boostPrice) { c.tokens -= RULES.boostPrice; c.charge = 1; emit(m, 'boost', { id: c.id }); } c.boostHeld = !!inp.boost;
+      if (inp.boost && !c.boostHeld && c.charge < 1 && !c.active && c.tokens >= RULES.boostPrice) { c.tokens -= RULES.boostPrice; c.charge = 1; emit(m, 'boost', { id: c.id }); } c.boostHeld = !!inp.boost; if (inp.hack) useHack(m, c);
       powers(m, c);
       // Whatever the reason, nobody stays stuck: four seconds of pedal without getting anywhere, and the neighbours lift you out.
       if (Math.abs(inp.throttle) < .2 || c.repairing || c.hookedBy || c.active === 'stop' || c.b.roof || hyp(c.b.x - (c.sx ?? 1e9), c.b.z - (c.sz ?? 1e9)) > 3.4) { c.sx = c.b.x; c.sz = c.b.z; c.stuckT = 0; } else if ((c.stuckT += DT) > 4) { c.stuckT = 0; c.sx = 1e9; inp = { ...inp, reset: 1 }; }
@@ -229,8 +231,32 @@ c.blind = Math.max(0, c.blind - DT); for (const k of m.clouds) if (k.by !== c.id
   for (const k of m.coins) if (k.at && k.at < m.t) { k.at = 0; if (k.air) k.on = true; else lightCoin(m); }
   m.coins = m.coins.filter(k => k.on || !k.drop);
   for (const s of m.shops) shop(m, s);
+  hack(m);
   return m.events;
 }
+
+/** mx, mz: the middle of the circle on the map. It tells you the corner, not the spot. */
+function dropPhone(m, x, z, g) { const a = m.R() * 6.28; Object.assign(m.hack, { state: 'out', by: null, x, z, g, mx: x + Math.cos(a) * 11, mz: z + Math.sin(a) * 11 }); emit(m, 'phoneOut', { x, z, g }); }
+/** One hacked phone per match. Whoever has it can blow up every car that is in a repair shop, after a short warning. */
+function hack(m) {
+  const H = m.hack, A = m.alive();
+  if (m.closed && H.state !== 'armed' && H.state !== 'done') { H.state = 'done'; return; }
+  if (H.state === 'wait' && m.t > H.at && A.length > 2) {
+    const mid = m.R.pick(A).b, L = m.coins.filter(k => !k.drop && !k.air && hyp(k.x - mid.x, k.z - mid.z) < 240 && A.every(c => hyp(k.x - c.b.x, k.z - c.b.z) > 45)), k = L.length ? m.R.pick(L) : m.R.pick(m.coins.filter(q => !q.drop && !q.air)); dropPhone(m, k.x, k.z, k.g);
+  } else if (H.state === 'out') {
+    for (const c of A) if (Math.abs(c.b.g - H.g) < 2.5 && hyp(c.b.x - H.x, c.b.z - H.z) < c.spec.hl + .7) { H.state = 'held'; H.by = c.id; emit(m, 'phoneGot', { id: c.id }); break; }
+  } else if (H.state === 'armed') {
+    for (const s of m.shops) if (s.user && !H.caught.some(q => q[0] === s.user)) H.caught.push([s.user, s]);
+    if (m.t < H.until) return; const by = m.byId[H.by]; let n = 0; H.state = 'done'; const gone = [];
+    for (const [id, s] of H.caught) { const c = m.byId[id]; if (!c.dead && Math.abs(c.b.g - s.y) < 3 && hyp(c.b.x - s.x, c.b.z - s.z) < RULES.hackReach) gone.push([c, s]); }
+    for (const [c, s] of gone) { if (m.over) break; if (c !== by) n++; c.lastHitBy = by.id; c.lastHitT = m.t; s.user = null; c.repairing = false; wreck(m, c, by); c.b.vy = 13; }
+    for (const s of m.shops) { s.user = null; s.ready = Math.max(s.ready, m.t + 12); } for (const c of m.cars) c.repairing = false;
+    emit(m, 'hackBoom', { id: by.id, n, shops: gone.map(q => m.shops.indexOf(q[1])) });
+  }
+}
+/** Rivals standing in a repair shop right now. */
+export const inRepair = (m, c) => m.shops.filter(s => s.user && s.user !== c.id).length;
+function useHack(m, c) { const H = m.hack; if (H.state !== 'held' || H.by !== c.id || c.dead) return; H.state = 'armed'; H.until = m.t + RULES.hackWarn; H.caught = []; emit(m, 'hackArm', { id: c.id }); }
 
 function shop(m, s) {
   if (m.t > RULES.closing && !s.user) { if (!m.closed) { m.closed = true; emit(m, 'closing', {}); } s.ready = 1e9; return; } // late in the match nobody gets saved any more

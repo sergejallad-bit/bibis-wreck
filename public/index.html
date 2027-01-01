@@ -19,10 +19,12 @@
   <div id="rivals"></div>
   <div id="purse"><svg id="volt" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 1 4 14h6l-2 9L19 9h-7z"/></svg><b id="tokens">0</b><span>bolts<small id="price"></small></span></div>
   <div id="feed"></div>
+  <div id="alarm"></div>
   <div id="call"></div>
   <div id="way" hidden><i>➤</i><span></span></div>
   <div id="me"><div id="speed"><b>0</b><small>km/h</small></div><div class="life"><span id="myname"></span><div class="bar"><i id="hp"></i></div><small id="hint"></small><div id="broken"></div></div></div>
   <div id="power" data-pedal="power"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44"/><circle id="ring" cx="50" cy="50" r="44" pathLength="100"/></svg><div id="pic"></div><p><kbd>Shift</kbd><b id="pname"></b></p><strong id="phint"></strong><small id="boost" data-pedal="boost"><kbd>E</kbd> fill now, 3 bolts</small></div>
+  <div id="hack" data-pedal="hack" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2.500"/><path d="M13 7l-3.500 5.500h2.200L11 17l3.600-5.800h-2.200z"/></svg><div><b><kbd>G</kbd>Hack the repair shops</b><small></small></div></div>
   <div id="pads"><div id="wheel"><i></i></div><button data-pedal="gas" aria-label="Gas">Gas</button><button data-pedal="brake" aria-label="Brake and reverse">Brake</button><button data-pedal="drift" aria-label="Handbrake">Drift</button><button data-tap="pause" aria-label="Pause">❚❚</button><button data-pedal="reset" aria-label="Unstick">Stuck?</button><button data-tap="camera" aria-label="Change camera">View</button></div>
   <canvas id="map" width="440" height="440"></canvas>
   <div id="street" aria-live="off"></div>
@@ -41,11 +43,12 @@
   <dt>Bolts</dt><dd>The glowing bolts are your repair money. They hide in side streets, in corners and behind things. Every rival you wreck pays 5.</dd>
   <dt>Repair</dt><dd>Park under a giant green wrench. The first repair costs 3 bolts, each one after costs 2 more. After 7 minutes the shops close.</dd>
   <dt>Superpower</dt><dd>Press <kbd>Shift</kbd> when the yellow ring is full. It fills by itself, or press <kbd>E</kbd> and pay 3 bolts.</dd>
+  <dt>The hack</dt><dd>Once per match a hacked phone is hidden in the streets, in the purple circle on the map. Grab it, wait until rivals are in the repair shops, then press <kbd>G</kbd>. They have 2 seconds to get out.</dd>
   <dt>Breakdowns</dt><dd>Hard hits break the radiator, gearbox or steering, and you will feel it. The screen lists what is broken. A repair fixes it all.</dd>
   <dt>Wrecked?</dt><dd>Not yet. At zero your car burns but still drives and hits harder for a few seconds. Reach a wrench, or take someone with you.</dd></dl>
   <div class="row"><button id="gotit">Got it</button></div></div></div>
 <div id="setup" class="sheet" hidden><div><h2>Controls</h2>
-  <div class="keys"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> drive</span><span><kbd>Space</kbd> drift</span><span><kbd>Shift</kbd> superpower</span><span><kbd>E</kbd> refill it</span><span><kbd>R</kbd> unstick</span><span><kbd>C</kbd> camera</span><span><kbd>M</kbd> sound</span><span><kbd>P</kbd> pause</span></div><div class="thumbs">Left thumb steers, right thumb drives. Tap the yellow ring for the superpower.</div>
+  <div class="keys"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> drive</span><span><kbd>Space</kbd> drift</span><span><kbd>Shift</kbd> superpower</span><span><kbd>E</kbd> refill it</span><span><kbd>G</kbd> hack</span><span><kbd>R</kbd> unstick</span><span><kbd>C</kbd> camera</span><span><kbd>M</kbd> sound</span><span><kbd>P</kbd> pause</span></div><div class="thumbs">Left thumb steers, right thumb drives. Tap the yellow ring for the superpower.</div>
   <label>Graphics <select id="quality"><option value="0">Light</option><option value="1" selected>Balanced</option><option value="2">Rich</option></select></label>
   <div class="row"><button id="setok">Done</button></div><small class="credit">Street plan © OpenStreetMap contributors (ODbL), via Overture Maps. Some lanes, all buildings, shops and drivers are invented.</small></div></div>
 <div id="pause" class="sheet" hidden><div><h2>Fenjen 2ahwe</h2><p>The neighbours are discussing your driving.</p><div class="row"><button id="resume">Back to it</button><button id="quit" class="alt">Change car</button></div></div></div>

@@ -14,4 +14,4 @@ export const VW = () => turned() ? innerHeight : innerWidth, VH = () => turned()
 /** A finger's place on the page as the driver sees it. */
 export const spot = e => turned() ? [e.clientY, innerWidth - e.clientX] : [e.clientX, e.clientY];
 /** The same sentence for people without a keyboard. */
-export const words = TOUCH ? s => s.replace(/Press <kbd>Shift<\/kbd>|Press Shift/g, 'Tap the ring').replace(/press Shift/g, 'tap the ring').replace(/press <kbd>E<\/kbd> and pay 3 tokens/, 'tap "Fill now" and pay 3 tokens').replace(/E fills it for 3 tokens/, '"Fill now" does it for 3 tokens').replace(/ with E\b/, ' with the "Fill now" button') : s => s;
+export const words = TOUCH ? s => s.replace(/Press <kbd>Shift<\/kbd>|Press Shift/g, 'Tap the ring').replace(/press Shift/g, 'tap the ring').replace(/press <kbd>E<\/kbd> and pay 3 bolts/, 'tap "Fill now" and pay 3 bolts').replace(/press <kbd>G<\/kbd>/, 'tap the purple phone button').replace(/E fills it for 3 tokens/, '"Fill now" does it for 3 tokens').replace(/ with E\b/, ' with the "Fill now" button') : s => s;
