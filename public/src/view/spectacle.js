@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { Kit } from './build.js';
 import { canvas, tex } from './textures.js';
+import { lift } from './street.js'; // all heights given to these effects count from the road
 
 const COL = { gold: [1.5, .9, .2], blue: [.25, .85, 1.7], red: [1.8, .3, .16], white: [1.2, 1.1, .9], green: [.4, 1.5, .5], black: [.5, .42, .4] };
 export const TINT = { horn: '#ffe9a8', shield: '#ffc632', assist: '#35b4ff', smoke: '#120f0e', stop: '#ff5a3c', checkpoint: '#ffb04a', hook: '#ffd23c', melons: '#ff4a4a' };
@@ -40,12 +41,12 @@ export class Spectacle {
   }
   take(list) { let b = list[0]; for (const p of list) if (p.t / p.d > b.t / b.d) b = p; b.t = 0; b.at = null; b.m.visible = true; return b; }
   /** A half sphere of pressure that outruns everybody. */
-  dome(x, y, z, R, d = .5, c = 'gold', wait = 0) { const p = this.take(this.domes); p.m.position.set(x, y, z); p.R = R; p.d = d; p.t = -wait; p.m.material.uniforms.c.value.setRGB(...COL[c]); }
-  ring(x, y, z, R, d = .5, c = 'gold', wait = 0) { const p = this.take(this.rings); p.m.position.set(x, y + .35, z); p.R = R; p.d = d; p.t = -wait; p.m.material.uniforms.c.value.setRGB(...COL[c]); }
-  beam(x, y, z, r, h, d = .6, c = 'gold') { const p = this.take(this.beams); p.m.position.set(x, y, z); p.R = r; p.h = h; p.d = d; p.m.material.uniforms.c.value.setRGB(...COL[c]); }
+  dome(x, y, z, R, d = .5, c = 'gold', wait = 0) { const p = this.take(this.domes); p.m.position.set(x, y + lift(x, z), z); p.R = R; p.d = d; p.t = -wait; p.m.material.uniforms.c.value.setRGB(...COL[c]); }
+  ring(x, y, z, R, d = .5, c = 'gold', wait = 0) { const p = this.take(this.rings); p.m.position.set(x, y + .35 + lift(x, z), z); p.R = R; p.d = d; p.t = -wait; p.m.material.uniforms.c.value.setRGB(...COL[c]); }
+  beam(x, y, z, r, h, d = .6, c = 'gold') { const p = this.take(this.beams); p.m.position.set(x, y + lift(x, z), z); p.R = r; p.h = h; p.d = d; p.m.material.uniforms.c.value.setRGB(...COL[c]); }
   /** What is left of a car that is already somewhere else. */
-  ghost(b, s, d = .5, c = 'blue') { const p = this.take(this.ghosts); p.m.position.set(b.x, b.y + s.ht * .5, b.z); p.m.rotation.set(0, -b.h, 0); p.s = [s.hl * 1.05, s.ht * .62, s.hw * 1.1]; p.d = d; p.m.material.uniforms.c.value.setRGB(...COL[c]); }
-  word(k, x, y, z, size = 1, d = 1.1) { const p = this.take(this.words); p.m.material.map = this.tex[k]; p.m.position.set(x, y, z); p.y = y; p.R = size * 7.5; p.d = d; p.m.material.rotation = (Math.random() - .5) * .3; }
+  ghost(b, s, d = .5, c = 'blue') { const p = this.take(this.ghosts); p.m.position.set(b.x, b.y + s.ht * .5 + lift(b.x, b.z), b.z); p.m.rotation.set(0, -b.h, 0); p.s = [s.hl * 1.05, s.ht * .62, s.hw * 1.1]; p.d = d; p.m.material.uniforms.c.value.setRGB(...COL[c]); }
+  word(k, x, y, z, size = 1, d = 1.1) { const p = this.take(this.words); p.m.material.map = this.tex[k]; y += lift(x, z); p.m.position.set(x, y, z); p.y = y; p.R = size * 7.5; p.d = d; p.m.material.rotation = (Math.random() - .5) * .3; }
   /** at() gives the place every frame, so that the giant rides along. */
   giant(k, at, d = 1.9, size = 1.5) { const p = this.take(this.holo); p.m.geometry = this.shape[k][0]; p.m.material.uniforms.c.value.setRGB(...this.shape[k][1]); p.at = at; p.d = d; p.R = size; p.k = k; }
   links(A, B, n0 = 0) { const O = this.O, d = B.clone().sub(A), l = d.length(), n = Math.min(90 - n0, Math.max(2, Math.ceil(l / .36))), h = Math.atan2(-d.z, d.x), p = Math.asin(d.y / (l || 1)); for (let i = 0; i < n; i++) { const t = (i + .5) / n; O.position.copy(A).addScaledVector(d, t); O.position.y -= Math.sin(t * 3.1416) * Math.max(0, 1.1 - l * .09); O.rotation.set(i % 2 ? 1.571 : 0, h, p, 'YZX'); O.scale.setScalar(1); O.updateMatrix(); this.chain.setMatrixAt(n0 + i, O.matrix); } return n0 + n; }

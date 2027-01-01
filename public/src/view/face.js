@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import { hyp } from '../sim/util.js';
 
 export const lin = (hex, k = 1) => { const c = new THREE.Color(hex); return [c.r * k, c.g * k, c.b * k]; }, mul = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
+/** Height of the ground under whatever is being built right now. */
+export const LIFT = { y: 0 };
 export const S = .28; // wall texture scale
 
 /** Where balconies and awnings stick out, so that poles are not planted through them. */

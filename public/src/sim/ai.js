@@ -19,7 +19,7 @@ function chooseTarget(m, c) {
   let best = null, bs = -1e9; const { who } = c.brain;
   for (const o of m.cars) {
     if (o === c || o.dead) continue;
-    const d = hyp(o.b.x - c.b.x, o.b.z - c.b.z), chasers = m.cars.filter(q => q !== c && !q.dead && q.brain && q.brain.target === o.id).length;
+    const d = hyp(o.b.x - c.b.x, o.b.z - c.b.z) + (Math.abs(o.b.g - c.b.g) > 4 ? 25 : 0), chasers = m.cars.filter(q => q !== c && !q.dead && q.brain && q.brain.target === o.id).length;
     let s = -d * .55 - chasers * 34 + (1 - o.hp / 100) * 26;
     if (c.lastHitBy === o.id && m.t - c.lastHitT < 14) s += who.trait === 'grudge' ? 70 : 22;
     if (who.trait === 'planner') s += (1 - o.hp / 100) * 40; if (who.trait === 'coward') s += (c.hp - o.hp) * .5;
@@ -33,15 +33,15 @@ function think(m, c) {
   const t = chooseTarget(m, c); br.target = t ? t.id : null;
   const price = m.price(c), shops = m.shops.filter(s => s.ready <= m.t + 3 && (!s.user || s.user === c.id)).sort((p, q) => hyp(p.x - b.x, p.z - b.z) - hyp(q.x - b.x, q.z - b.z)), shopFree = shops.length > 0;
   if (c.repairing && c.hp < 97) { br.mode = 'repair'; return; }
-  if ((c.crit || c.hp < w.fear * 100) && c.tokens >= price && shopFree) { br.mode = 'repair'; br.goal = [shops[0].x, shops[0].z]; }
+  if ((c.crit || c.hp < w.fear * 100) && c.tokens >= price && shopFree) { br.mode = 'repair'; br.goal = [shops[0].x, shops[0].z, null]; }
   else {
     let coin = null, cd = 1e9;
-    for (const k of m.coins) if (k.on && !k.air) { const d = hyp(k.x - b.x, k.z - b.z); if (d < cd) { cd = d; coin = k; } }
+    for (const k of m.coins) if (k.on && !k.air) { const d = hyp(k.x - b.x, k.z - b.z) + (Math.abs(k.g - b.g) > 2.5 ? 70 : 0); /* on the other level: a long way round */ if (d < cd) { cd = d; coin = k; } }
     const hungry = c.hp < 60 && c.tokens < price, td = t ? hyp(t.b.x - b.x, t.b.z - b.z) : 1e9;
-    if (coin && cd < (hungry ? (c.crit ? 45 : 90) : 10 + w.greed * 24) && td > (hungry ? 0 : 16)) { br.mode = 'coin'; br.goal = [coin.x, coin.z]; }
-    else if (t) { br.mode = 'hunt'; const lead = clamp(td / 32, 0, 1.1); br.goal = [t.b.x + t.b.vx * lead, t.b.z + t.b.vz * lead]; if (W.dist(...br.goal) < 1) br.goal = [t.b.x, t.b.z]; }
+    if (coin && cd < (hungry ? (c.crit ? 45 : 90) : 10 + w.greed * 24) && td > (hungry ? 0 : 16)) { br.mode = 'coin'; br.goal = [coin.x, coin.z, coin.g]; }
+    else if (t) { br.mode = 'hunt'; const lead = clamp(td / 32, 0, 1.1); br.goal = [t.b.x + t.b.vx * lead, t.b.z + t.b.vz * lead, t.b.g]; if (W.dist(br.goal[0], br.goal[1], t.b.g + .5) < 1) br.goal = [t.b.x, t.b.z, t.b.g]; }
   }
-  if (br.goal) { br.path = W.path(b.x, b.z, br.goal[0], br.goal[1], m.blockers); br.pi = 0; }
+  if (br.goal) { br.path = W.path(b.x, b.z, br.goal[0], br.goal[1], m.blockers, b.g + .5, br.goal[2] == null ? null : br.goal[2] + .5); br.pi = 0; }
 }
 
 export function aiInput(m, c, dt) {
@@ -50,13 +50,13 @@ export function aiInput(m, c, dt) {
   let gx = b.x + fx * 10, gz = b.z + fz * 10; const t = br.target && m.byId[br.target];
   const direct = br.mode === 'hunt' && t && hyp(t.b.x - b.x, t.b.z - b.z) < 34 ? t : null;
   let ram = false;
-  if (direct && W.clear(b.x, b.z, direct.b.x, direct.b.z, 1.15)) {
+  if (direct && W.clear(b.x, b.z, direct.b.x, direct.b.z, 1.15, b.g, direct.b.g)) {
     const d = hyp(direct.b.x - b.x, direct.b.z - b.z), lead = clamp(d / Math.max(14, v + 6), 0, .9);
     gx = direct.b.x + direct.b.vx * lead; gz = direct.b.z + direct.b.vz * lead; ram = true;
-    if (W.dist(gx, gz) < .8) { gx = direct.b.x; gz = direct.b.z; }
+    if (W.dist(gx, gz, direct.b.g + .5) < .8) { gx = direct.b.x; gz = direct.b.z; }
   } else if (br.path && br.path.length) {
     let far = Math.min(br.pi, br.path.length - 1);
-    for (let i = far; i < Math.min(br.path.length, br.pi + 16); i++) { if (W.clear(b.x, b.z, br.path[i][0], br.path[i][1], 1.25)) far = i; else if (i > far + 3) break; }
+    for (let i = far; i < Math.min(br.path.length, br.pi + 16); i++) { if (W.clear(b.x, b.z, br.path[i][0], br.path[i][1], 1.25, b.g, br.path[i][2])) far = i; else if (i > far + 3) break; }
     br.pi = far; [gx, gz] = br.path[far];
     if (far === br.path.length - 1 && br.goal && br.mode !== 'hunt') [gx, gz] = br.goal;
   }
@@ -66,7 +66,7 @@ export function aiInput(m, c, dt) {
   // After a crash, take a run-up instead of pushing noses.
   if (br.back > 0) {
     br.back -= dt; inp.throttle = -1; inp.steer = br.backSteer;
-    if (W.dist(b.x - fx * (b.spec.hl + .5), b.z - fz * (b.spec.hl + .5)) < .15) br.back = 0;
+    if (W.dist(b.x - fx * (b.spec.hl + .5), b.z - fz * (b.spec.hl + .5), b.g + .5) < .15) br.back = 0;
     return finish(m, c, inp, t);
   }
   if (br.mode === 'repair' && br.goal) {
@@ -88,10 +88,10 @@ export function aiInput(m, c, dt) {
 
 function finish(m, c, inp, t) {
   if (c.charge >= 1 && !c.active && t && !c.repairing) {
-    const d = hyp(t.b.x - c.b.x, t.b.z - c.b.z), p = c.spec.power;
-    const [fx, fz] = fwd(c.b), dx = t.b.x - c.b.x, dz = t.b.z - c.b.z, behind = m.cars.some(o => { if (o === c || o.dead) return false; const x = o.b.x - c.b.x, z = o.b.z - c.b.z, l = hyp(x, z); return l < 17 && (x * fx + z * fz) / l < -.6; }), close = -((t.b.vx - c.b.vx) * dx + (t.b.vz - c.b.vz) * dz) / (d || 1);
-    if ((p === 'horn' && d < 8) || (p === 'hook' && d < 13 && W.clear(c.b.x, c.b.z, t.b.x, t.b.z, .3)) || ((p === 'smoke' || p === 'melons' || p === 'checkpoint') && behind && speed(c.b) > 5) || ((p === 'shield' || p === 'assist') && d < 13 && close > 6)) if (m.R() < .08) inp.power = 1;
-    if (p === 'stop' && m.cars.some(o => { if (o === c || o.dead) return false; const x = o.b.x - c.b.x, z = o.b.z - c.b.z, l = hyp(x, z) || 1; return l < 9 && (x * fx + z * fz) / l < .45 && -((o.b.vx - c.b.vx * .2) * x + (o.b.vz - c.b.vz * .2) * z) / l > 8; }) && m.R() < .2) inp.power = 1;
+    const d = hyp(t.b.x - c.b.x, t.b.z - c.b.z) + (Math.abs(t.b.g - c.b.g) > 3 ? 99 : 0), p = c.spec.power;
+    const [fx, fz] = fwd(c.b), dx = t.b.x - c.b.x, dz = t.b.z - c.b.z, behind = m.cars.some(o => { if (o === c || o.dead || Math.abs(o.b.g - c.b.g) > 3) return false; const x = o.b.x - c.b.x, z = o.b.z - c.b.z, l = hyp(x, z); return l < 17 && (x * fx + z * fz) / l < -.6; }), close = -((t.b.vx - c.b.vx) * dx + (t.b.vz - c.b.vz) * dz) / (d || 1);
+    if ((p === 'horn' && d < 8) || (p === 'hook' && d < 13 && W.clear(c.b.x, c.b.z, t.b.x, t.b.z, .3, c.b.g, t.b.g)) || ((p === 'smoke' || p === 'melons' || p === 'checkpoint') && behind && speed(c.b) > 5) || ((p === 'shield' || p === 'assist') && d < 13 && close > 6)) if (m.R() < .08) inp.power = 1;
+    if (p === 'stop' && m.cars.some(o => { if (o === c || o.dead || Math.abs(o.b.g - c.b.g) > 3) return false; const x = o.b.x - c.b.x, z = o.b.z - c.b.z, l = hyp(x, z) || 1; return l < 9 && (x * fx + z * fz) / l < .45 && -((o.b.vx - c.b.vx * .2) * x + (o.b.vz - c.b.vz * .2) * z) / l > 8; }) && m.R() < .2) inp.power = 1;
   }
   return inp;
 }

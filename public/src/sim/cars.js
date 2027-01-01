@@ -21,7 +21,7 @@ export const CARS = {
   },
   van: {
     name: 'Next Corner, Please', kind: 'Worn-out minibus', mass: 1900, hl: 2.4, hw: .87, ht: 1.97, base: 2.6,
-    accel: 15, top: 28, brake: 24, grip: 14, steer: .6, armor: 1.0, nose: 1.1,
+    accel: 15, top: 28, brake: 24, grip: 14, steer: .6, armor: 1.06, nose: 1.1,
     power: 'stop', powerName: 'Passenger!', powerText: 'Somebody waved, so you stop dead. For 3 seconds whoever runs into you takes the damage and a flight.',
     cooldown: 14, duration: 3, bars: { Speed: 3, Armour: 3, Agility: 3, Punch: 2 },
   },
@@ -33,13 +33,13 @@ export const CARS = {
   },
   hummer: {
     name: 'Please Wait Here', kind: 'Army Hummer', mass: 2900, hl: 2.5, hw: 1.1, ht: 1.9, base: 3.3,
-    accel: 13.5, top: 26.5, brake: 20, grip: 13.5, steer: .46, armor: 1.47, nose: 1.15,
+    accel: 13.5, top: 26.5, brake: 20, grip: 13.5, steer: .46, armor: 1.40, nose: 1.15,
     power: 'checkpoint', powerName: 'Checkpoint', powerText: 'Sets up a checkpoint behind you: four concrete barriers fall from the sky and close the road for 7 seconds. Whoever was following you can wait, or hit them.',
     cooldown: 18, duration: 1, bars: { Speed: 2, Armour: 5, Agility: 1, Punch: 4 },
   },
   tow: {
     name: 'The Repossessor', kind: 'Yellow tow truck', mass: 2700, hl: 3.25, hw: 1.06, ht: 2.4, base: 3.8,
-    accel: 14, top: 27.5, brake: 21, grip: 13.5, steer: .56, armor: 1.96, nose: 1.13,
+    accel: 14, top: 27.5, brake: 21, grip: 13.5, steer: .56, armor: 1.86, nose: 1.13,
     power: 'hook', powerName: 'Express Towing', powerText: 'Hooks the nearest car, drags it for 5 seconds, then slings it away. Swing it into a wall for extra damage.',
     cooldown: 18, duration: 5, bars: { Speed: 3, Armour: 5, Agility: 3, Punch: 5 },
   },

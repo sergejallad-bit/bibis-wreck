@@ -11,7 +11,7 @@ for (let g = 0; g < N; g++) {
   while (!m.over && m.t < LIMIT) {
     m.step(); n++;
     for (const e of m.events) { if (e.type === 'damage' && m.byId[e.id].car) { S.causes[e.cause] = (S.causes[e.cause] || 0) + e.amount; if (e.cause === 'ram' && e.amount > 1) S.hits.push(e.amount); } if (e.type === 'reset') S.resets++; if (e.type === 'repairDone') S.repairs++; if (e.type === 'power') S.powers[e.power] = (S.powers[e.power] || 0) + 1; }
-    if (n % 6 === 0) for (const c of m.cars) { const b = c.b; if (!Number.isFinite(b.x + b.z + b.vx + b.h + b.roll)) S.nan++; if (W.distSolid(b.x, b.z) < -.4) S.out++; if (!c.dead) { S.ticks++; const v = speed(b); S.vmax = Math.max(S.vmax, v); const A = (S.avg[c.car] ??= [0, 0]); A[0] += v; A[1]++; if (v < 1 && !c.repairing) S.still++; if (b.roof > 0) S.roofs++; } }
+    if (n % 6 === 0) for (const c of m.cars) { const b = c.b; if (!Number.isFinite(b.x + b.z + b.vx + b.h + b.roll)) S.nan++; if (W.distSolid(b.x, b.z, b.g + b.y + .3) < -.4) S.out++; if (!c.dead) { S.ticks++; const v = speed(b); S.vmax = Math.max(S.vmax, v); const A = (S.avg[c.car] ??= [0, 0]); A[0] += v; A[1]++; if (v < 1 && !c.repairing) S.still++; if (b.roof > 0) S.roofs++; } }
   }
   S.tick += (performance.now() - t0) / n; if (!m.over) { S.timeouts++; console.log('timeout seed', opts.seed, m.alive().map(c => [c.car, c.name, Math.round(c.hp), c.tokens, c.repairs, c.b.x.toFixed(0), c.b.z.toFixed(0), c.brain.mode, speed(c.b).toFixed(1), c.repairing].join(' '))); } else { S.win[m.byId[m.winner].car] = (S.win[m.byId[m.winner].car] || 0) + 1; S.len.push(Math.round(m.t)); }
   for (const c of m.cars) S.entries[c.car] = (S.entries[c.car] || 0) + 1; for (const c of m.cars) S.dmg[c.car] = (S.dmg[c.car] || 0) + c.dealt;

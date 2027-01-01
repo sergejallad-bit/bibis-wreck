@@ -1,10 +1,11 @@
-// Arcade car physics on a flat street: grip-limited steering, oriented-box crashes, hops and rolls.
+// Arcade car physics on hilly streets and bridges: grip-limited steering, oriented-box crashes, hops and rolls.
 import { clamp, hyp, wrap } from './util.js';
 
 const G = 22; // heavier than real gravity: hops stay short and snappy
 
-export function makeBody(spec, x, z, h) {
-  return { climb: 0, block: 0, jump: false, spec, x, z, h, vx: 0, vz: 0, w: 0, y: 0, vy: 0, pitch: 0, roll: 0, vp: 0, vr: 0, steer: 0, slip: 0, stun: 0, roof: 0, slick: 0, tractionMul: 1, air: false, accelF: 0,
+/** y is the height above the road, g the height of that road (street or bridge), so b.g + b.y is where the car really is. */
+export function makeBody(spec, x, z, h, g = 0) {
+  return { g, rise: 0, climb: 0, block: 0, jump: false, spec, x, z, h, vx: 0, vz: 0, w: 0, y: 0, vy: 0, pitch: 0, roll: 0, vp: 0, vr: 0, steer: 0, slip: 0, stun: 0, roof: 0, slick: 0, tractionMul: 1, air: false, accelF: 0,
     invI: 12 / (spec.mass * 1.25 * (4 * spec.hl * spec.hl + 4 * spec.hw * spec.hw)), invM: 1 / spec.mass };
 }
 export const fwd = b => [Math.cos(b.h), Math.sin(b.h)];
@@ -16,7 +17,7 @@ export function drive(b, input, dt, powerMul = 1, topMul = 1, W = null) {
   let u = b.vx * c + b.vz * n, v = -b.vx * n + b.vz * c; // forward and sideways speed
   b.stun = Math.max(0, b.stun - dt); b.slick = Math.max(0, b.slick - dt);
   const onRoof = b.roof > 0;
-  const g0 = W ? W.height(b.x, b.z) : 0; b.air = b.y > g0 + 0.02 || b.vy > 0.05; b.block = 0;
+  const g0 = W ? W.ramp(b.x, b.z) : 0; b.air = b.y > g0 + 0.02 || b.vy > 0.05; b.block = 0;
   if (!b.air && !onRoof) {
     const ctl = b.stun > 0 ? 0.35 : 1, slick = b.slick > 0 ? 0.16 : 1;
     b.steer += clamp(input.steer - b.steer, -dt * 7.5, dt * 7.5);
@@ -25,6 +26,7 @@ export function drive(b, input, dt, powerMul = 1, topMul = 1, W = null) {
     else if (th < 0) a = u > 0.8 ? s.brake : u > -9.5 ? s.accel * .75 * powerMul : 0;
     a *= th; if (slick < 1) a *= .5; b.accelF = a;
     u += a * ctl * dt;
+    if (W) { const [sx, sz] = W.slope(b.x, b.z, b.g + .5), q = clamp(sx * c + sz * n, -.4, .4); u -= q * dt * (q > 0 ? 7 : 11); } // downhill helps a little more than uphill hurts
     u -= u * dt * (Math.abs(th) < .05 ? 0.55 : 0.02) + (input.hand ? clamp(u, -1, 1) * 7 * dt : 0) + (u > top ? (u - top) * dt * 1.2 : 0);
     if (Math.abs(u) < .06 && Math.abs(th) < .05) u = 0;
     // Steering asks for a turn rate; tyres only deliver what their grip allows.
@@ -41,20 +43,35 @@ export function drive(b, input, dt, powerMul = 1, topMul = 1, W = null) {
   // The heading turns by the average yaw this step; velocity is rebuilt in the frame it was measured in.
   b.vx = u * c - v * n; b.vz = u * n + v * c;
   b.h = wrap(b.h + b.w * dt); b.x += b.vx * dt; b.z += b.vz * dt;
-  let g = W ? W.height(b.x, b.z) : 0;
-  if (g > b.y + .45) { b.block = speed(b); b.x -= b.vx * dt * 1.5; b.z -= b.vz * dt * 1.5; b.vx *= -.25; b.vz *= -.25; g = W.height(b.x, b.z); } // the high end of a ramp is a wall
+  // The road under the car may have climbed, dropped or ended since the last step.
+  const Y = b.g + b.y, was = b.g; let over = 0, slope = 0;
+  if (W) {
+    b.g = W.at(b.x, b.z, Y + .3); b.y = Y - b.g; const vg = (b.g - was) / dt;
+    if (Math.abs(b.g - was) < .6) { // same road
+      slope = vg;
+      if (!b.air && !onRoof) {
+        const r = b.rise, t = .12, ahead = W.at(b.x + b.vx * t, b.z + b.vz * t, b.g + .5); // would the car still be above the road in a moment, if it just flew on?
+        if (r > 1.2 && b.g + r * t - G * .5 * t * t > ahead + .1) { b.vy = Math.min(8, r * 1.18 + .5); b.air = true; b.jump = true; b.vp = -.25; b.y = Math.max(b.y, .03); b.rise = 0; }
+        else { b.y = clamp(Y - was, 0, 9); b.rise += (vg - b.rise) * Math.min(1, dt * 22); }
+      }
+    } else if (b.y < 0) { b.y = 0; over = 1; }
+    const roof = W.roof(b.x, b.z, Y); if (Y + s.ht > roof) { b.y = Math.max(0, roof - s.ht - b.g); b.vy = Math.min(0, b.vy); }
+  }
+  void over;
+  let g = W ? W.ramp(b.x, b.z) : 0;
+  if (g > b.y + .45) { b.block = speed(b); b.x -= b.vx * dt * 1.5; b.z -= b.vz * dt * 1.5; b.vx *= -.25; b.vz *= -.25; g = W.ramp(b.x, b.z); } // the high end of a ramp is a wall
   let tilt = 0;
   if (!b.air && !onRoof) {
     if (g > b.y) { b.climb = (g - b.y) / dt; b.y = g; tilt = Math.atan2(b.climb, Math.max(3, speed(b))) * Math.sign(u || 1); }
-    else if (b.y - g > .02) { if (b.climb > .5) { b.vy = Math.min(8.5, b.climb * 1.6); b.y = Math.max(b.y, g + .03); b.vp = -.35; b.air = true; b.jump = true; } else if (b.y - g < .3) { tilt = -Math.atan2((b.y - g) / dt, Math.max(3, speed(b))); b.y = g; } else b.air = true; b.climb = 0; }
+    else if (b.y - g > .02) { if (b.climb > .5) { b.vy = Math.min(9, b.climb * 1.6 + Math.max(0, b.rise)); b.y = Math.max(b.y, g + .03); b.vp = -.35; b.air = true; b.jump = true; } else if (b.y - g < .3) { tilt = -Math.atan2((b.y - g) / dt, Math.max(3, speed(b))); b.y = g; } else b.air = true; b.climb = 0; }
     else b.climb = 0;
   }
   // Hops, rolls and landings. Returns the landing speed when the car comes down hard.
   let land = 0;
   if (b.air) {
-    b.vy -= G * dt; b.y += b.vy * dt; b.pitch += b.vp * dt; b.roll += b.vr * dt;
+    b.rise = 0; b.vy -= G * dt; b.y += b.vy * dt; b.pitch += b.vp * dt; b.roll += b.vr * dt;
     if (b.y <= g) {
-      land = -b.vy; b.y = g; b.climb = 0; b.vy = land > 5 ? land * .24 : 0; b.vp *= .3; b.pitch = wrap(b.pitch); b.roll = wrap(b.roll);
+      land = slope - b.vy; b.y = g; b.rise = slope; b.climb = 0; b.vy = land > 5 ? land * .24 : 0; b.vp *= .3; b.pitch = wrap(b.pitch); b.roll = wrap(b.roll);
       if (Math.abs(b.roll) > 1.75) { b.roof = Math.max(b.roof, 1.25); b.vr = 0; } else b.vr *= .25;
     }
   } else if (onRoof) {
@@ -70,16 +87,16 @@ const PTS = []; for (let i = 0; i <= 6; i++) { const t = i / 3 - 1; PTS.push([t,
 
 /** Keeps a car out of the buildings. Returns {v, x, z, nx, nz} for the hit, or null. */
 export function hitWalls(b, W) {
-  const s = b.spec; if (W.dist(b.x, b.z) > hyp(s.hl, s.hw) + .1) return null;
+  const s = b.spec, Y = b.g + b.y + .2; if (W.dist(b.x, b.z, Y) > hyp(s.hl, s.hw) + .1) return null;
   const c = Math.cos(b.h), n = Math.sin(b.h); let deep = 0, sx = 0, sz = 0, sw = 0;
   for (const [a, e] of PTS) {
-    const x = b.x + a * s.hl * c - e * s.hw * n, z = b.z + a * s.hl * n + e * s.hw * c, d = b.y > .9 ? W.distSolid(x, z) : W.dist(x, z);
+    const x = b.x + a * s.hl * c - e * s.hw * n, z = b.z + a * s.hl * n + e * s.hw * c, d = b.y > .9 ? W.distSolid(x, z, Y) : W.dist(x, z, Y);
     if (d < 0) { sx += x * -d; sz += z * -d; sw -= d; if (d < deep) deep = d; }
   }
   if (!sw) return null;
-  const px = sx / sw, pz = sz / sw; let [nx, nz] = W.normal(px, pz);
+  const px = sx / sw, pz = sz / sw; let [nx, nz] = W.normal(px, pz, Y);
   // A barrier is thin: whoever lands across it always leaves on the side where most of the car is. Otherwise one end is pushed left and the other right, for ever.
-  if (W.distSolid(px, pz) > .6) { const o = (b.x - px) * nx + (b.z - pz) * nz; if (o < 0) { nx = -nx; nz = -nz; } deep = Math.max(-.3, Math.min(deep, -.06)); }
+  if (W.distSolid(px, pz, Y) > .6) { const o = (b.x - px) * nx + (b.z - pz) * nz; if (o < 0) { nx = -nx; nz = -nz; } deep = Math.max(-.3, Math.min(deep, -.06)); }
   b.x += nx * -deep; b.z += nz * -deep;
   const rx = px - b.x, rz = pz - b.z, vx = b.vx - b.w * rz, vz = b.vz + b.w * rx, vn = vx * nx + vz * nz;
   if (vn >= 0) return null;
@@ -100,7 +117,7 @@ const local = (b, x, z) => { const c = Math.cos(b.h), n = Math.sin(b.h), dx = x 
 /** Car against car. Returns {v, x, z, nx, nz} with the normal pointing from a to b, or null. */
 export function hitCars(a, b) {
   const R = hyp(a.spec.hl, a.spec.hw) + hyp(b.spec.hl, b.spec.hw), dx = b.x - a.x, dz = b.z - a.z;
-  if (dx * dx + dz * dz > R * R || Math.abs(a.y - b.y) > 1.5) return null;
+  if (dx * dx + dz * dz > R * R || Math.abs(a.y + a.g - b.y - b.g) > 1.7) return null;
   const A = corners(a), B = corners(b); let best = 1e9, nx = 0, nz = 0;
   for (const h of [a.h, a.h + Math.PI / 2, b.h, b.h + Math.PI / 2]) {
     let ax = Math.cos(h), az = Math.sin(h); if (ax * dx + az * dz < 0) { ax = -ax; az = -az; }
