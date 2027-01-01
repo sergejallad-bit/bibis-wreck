@@ -21,7 +21,7 @@ export class Kit {
   constructor() { this.groups = {}; this.warp = null; }
   /** part: name of the (detachable) part, mat: paint | trim | glass | glow */
   put(geo, mat, color, { at, rot, part = 'body', warp = false } = {}) {
-    if (geo.index) geo = geo.toNonIndexed(); if (rot) { geo.rotateX(rot[0]); geo.rotateY(rot[1]); geo.rotateZ(rot[2]); } if (at) geo.translate(...at);
+    if (geo.index) geo = geo.toNonIndexed(); if (rot) { geo.rotateX(rot[0]); geo.rotateY(rot[1]); geo.rotateZ(rot[2]); } if (at) geo.translate(...at); if (this.local) { const { s, o } = this.local; geo.translate(-o[0], -o[1], -o[2]); geo.scale(s, s, s); geo.translate(...o); }
     paint(geo, color); if (warp && this.warp) { const p = geo.attributes.position, v = new THREE.Vector3(); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); this.warp(v); p.setXYZ(i, v.x, v.y, v.z); } geo.computeVertexNormals(); }
     for (const k in geo.attributes) if (!['position', 'normal', 'color', 'uv'].includes(k)) geo.deleteAttribute(k);
     if (!geo.attributes.uv) geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count * 2), 2));
@@ -48,12 +48,12 @@ export class Kit {
     for (let i = 0; i < p.count; i++) { const t = p.getX(i) + .5, z = p.getY(i) * 2 * hw; p.setXYZ(i, a[0] + dx * t + nx * lift * s, a[1] + dy * t + ny * lift * s, z * s); } g.computeVertexNormals();
     const q = g.attributes.normal; if (q.getX(0) * nx * s + q.getY(0) * ny * s < 0) for (let i = 0; i < p.count; i += 3) { const A = [p.getX(i), p.getY(i), p.getZ(i)]; p.setXYZ(i, p.getX(i + 1), p.getY(i + 1), p.getZ(i + 1)); p.setXYZ(i + 1, ...A); } g.computeVertexNormals(); return this.put(g, mat, color, { part, warp: true });
   }
-  finish() { const out = {}; for (const p in this.groups) { out[p] = {}; for (const m in this.groups[p]) out[p][m] = mergeGeometries(this.groups[p][m]); } return out; }
+  finish() { const out = {}; for (const p in this.groups) { out[p] = {}; for (const m in this.groups[p]) out[p][m] = mergeGeometries(this.groups[p][m].map(g => g.index ? g.toNonIndexed() : g)); } return out; }
 }
 export const MATS = {
-  paint: () => new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: .42, metalness: .12, clearcoat: 1, clearcoatRoughness: .12, envMapIntensity: 1.1 }),
+  enamel: () => new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: .5, metalness: .08, clearcoat: .7, clearcoatRoughness: .2, envMapIntensity: 1 }),
   trim: () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .55, metalness: .25 }),
   chrome: () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .18, metalness: .95 }),
-  glass: () => new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: .06, metalness: .3, clearcoat: 1, envMapIntensity: 1.5 }),
+  glass: () => new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: .05, metalness: 0, clearcoat: 1, clearcoatRoughness: .03, envMapIntensity: 1.6, transparent: true, opacity: .5, side: THREE.DoubleSide }),
   glow: () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .3, emissive: '#fff', emissiveIntensity: 0 }),
 };

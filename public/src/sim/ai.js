@@ -90,7 +90,8 @@ function finish(m, c, inp, t) {
   if (c.charge >= 1 && !c.active && t && !c.repairing) {
     const d = hyp(t.b.x - c.b.x, t.b.z - c.b.z), p = c.spec.power;
     const [fx, fz] = fwd(c.b), dx = t.b.x - c.b.x, dz = t.b.z - c.b.z, behind = m.cars.some(o => { if (o === c || o.dead) return false; const x = o.b.x - c.b.x, z = o.b.z - c.b.z, l = hyp(x, z); return l < 17 && (x * fx + z * fz) / l < -.6; }), close = -((t.b.vx - c.b.vx) * dx + (t.b.vz - c.b.vz) * dz) / (d || 1);
-    if ((p === 'horn' && d < 8) || (p === 'hook' && d < 13 && W.clear(c.b.x, c.b.z, t.b.x, t.b.z, .3)) || ((p === 'smoke' || p === 'melons') && behind && speed(c.b) > 5) || ((p === 'shield' || p === 'assist') && d < 13 && close > 6)) if (m.R() < .08) inp.power = 1;
+    if ((p === 'horn' && d < 8) || (p === 'hook' && d < 13 && W.clear(c.b.x, c.b.z, t.b.x, t.b.z, .3)) || ((p === 'smoke' || p === 'melons' || p === 'checkpoint') && behind && speed(c.b) > 5) || ((p === 'shield' || p === 'assist') && d < 13 && close > 6)) if (m.R() < .08) inp.power = 1;
+    if (p === 'stop' && m.cars.some(o => { if (o === c || o.dead) return false; const x = o.b.x - c.b.x, z = o.b.z - c.b.z, l = hyp(x, z) || 1; return l < 9 && (x * fx + z * fz) / l < .45 && -((o.b.vx - c.b.vx * .2) * x + (o.b.vz - c.b.vz * .2) * z) / l > 8; }) && m.R() < .2) inp.power = 1;
   }
   return inp;
 }

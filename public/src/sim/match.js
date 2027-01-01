@@ -2,7 +2,7 @@
 // so the same code can later run on a server for online play.
 import { clamp, hyp, rng } from './util.js';
 import { WORLD as W, LAYOUT, PROP_TYPES, SHOPS, RAMPS } from './world.js';
-import { CARS, CAR_IDS, PARKED } from './cars.js';
+import { CARS, CAR_IDS, PARKED, BARRIER } from './cars.js';
 import { makeBody, drive, hitWalls, hitCars, fwd, speed } from './physics.js';
 import { makeBrain, aiInput } from './ai.js';
 
@@ -37,7 +37,8 @@ const ZONE = { front: .5, rear: 1, left: 1.3, right: 1.3 };
 
 /** look: how hard the crash was for the eyes, when that is more than what it costs. */
 export function damage(m, c, amount, by, zone, l, dir, cause, look = 0) {
-  if (c.dead || amount <= 0) return;
+  if (c.dead || c.block || amount <= 0) return;
+  if (c.active === 'stop' && by && by !== c && cause === 'ram' && zone !== 'front') { if (!by.parked) { emit(m, 'bounce', { id: c.id, by: by.id, x: c.b.x, z: c.b.z, stop: 1 }); damage(m, by, amount * 1.25, c, 'front', [by.spec.hl, 0], [-Math.cos(by.b.h), -Math.sin(by.b.h)], 'stop'); } return; }
   if (c.active === 'hook') amount *= 1.5;
   if (c.active === 'shield' && cause !== 'father') { if (by && by !== c && !by.parked) { emit(m, 'bounce', { id: c.id, by: by.id, x: c.b.x, z: c.b.z }); damage(m, by, amount * .9, c, 'front', [by.spec.hl, 0], [-Math.cos(by.b.h), -Math.sin(by.b.h)], 'father'); } return; }
   if (by && by.active === 'assist') amount *= 1.4; if (m.closed) amount *= 1.5;
@@ -91,6 +92,10 @@ function usePower(m, c) {
     if (o === c || o.gone) continue; const dx = o.b.x - c.b.x, dz = o.b.z - c.b.z, d = hyp(dx, dz) || 1; if (d > RANGE.horn) continue; const k = (24 - d * .8) * clamp(1700 / o.spec.mass, .6, 1.15);
     if (o.hooked || o.hookedBy) release(m, o); o.rest = false; o.b.vx += dx / d * k; o.b.vz += dz / d * k; o.b.vy = 4.5; o.b.y += .05; o.b.w += (m.R() - .5) * 7; o.b.stun = .7; if (!o.dead && !o.parked) { o.lastHitBy = c.id; o.lastHitT = m.t; damage(m, o, 7, c, null, null, [dx / d, dz / d], 'horn'); }
   }
+  if (p === 'checkpoint') { // four blocks side by side across the road, where there is room for them
+    const [fx, fz] = fwd(c.b), d = c.spec.hl + 2.4, all = [...m.cars, ...m.parked]; m.blockN ??= 0;
+    for (const s of [-3.6, -1.2, 1.2, 3.6]) { const x = c.b.x - fx * d - fz * s, z = c.b.z - fz * d + fx * s; if (W.dist(x, z) < .5 || all.some(o => o !== c && !o.gone && hyp(o.b.x - x, o.b.z - z) < o.spec.hw + 1)) continue; const k = { id: 'b' + m.blockN++, parked: true, block: true, owner: c.id, rest: true, end: m.t + 7, spec: BARRIER, b: makeBody(BARRIER, x, z, c.b.h + Math.PI / 2 + (m.R() - .5) * .16), hp: 1, dead: false, zones: {} }; m.parked.push(k); m.byId[k.id] = k; emit(m, 'block', { id: k.id }); }
+  }
   emit(m, 'power', { id: c.id, power: p, target: t ? t.id : null });
 }
 
@@ -104,7 +109,7 @@ function reset(m, c) {
 }
 
 function powers(m, c) {
-  const [fx, fz] = fwd(c.b), tail = c.spec.hl + 1.2;
+  const [fx, fz] = fwd(c.b), tail = c.spec.hl + 1.2, firm = c.active === 'stop' && m.t < c.until ? .06 : 1; if (c.spec.power === 'stop') { c.b.invM = firm / c.spec.mass; c.b.invI = firm * 12 / (c.spec.mass * 1.25 * 4 * (c.spec.hl ** 2 + c.spec.hw ** 2)); if (firm < 1 && !c.b.air) { c.b.vx *= .7; c.b.vz *= .7; c.b.w *= .7; } }
   if (c.active === 'smoke' && m.t > c.nextDrop) { c.nextDrop = m.t + .16; const k = { x: c.b.x - fx * tail, z: c.b.z - fz * tail, r: 3.4, end: m.t + 6, by: c.id }; m.clouds.push(k); emit(m, 'cloud', { x: k.x, z: k.z }); }
   if (c.active === 'melons' && m.t > c.nextDrop) { c.nextDrop = m.t + .22; const v = m.R.range(-5, 5); m.melons.push({ n: m.melonN = (m.melonN || 0) + 1, x: c.b.x - fx * tail, z: c.b.z - fz * tail, vx: c.b.vx * .35 - fx * 3 - fz * v, vz: c.b.vz * .35 - fz * 3 + fx * v, end: m.t + 13, by: c.id }); emit(m, 'melon', { id: c.id }); }
   if (c.active === 'assist' && m.t > (c.nextDodge || 0) && !c.b.air && !c.hookedBy) for (const o of m.cars) {
@@ -130,6 +135,7 @@ function powers(m, c) {
 function step(m, inputs) {
   m.events.length = 0; m.t += DT; const bodies = [...m.cars, ...m.parked].filter(c => !c.gone);
   if (!m.blockT || m.t > m.blockT) { m.blockT = m.t + .4; m.blockers = bodies.filter(c => c.dead || c.parked).map(c => [c.b.x, c.b.z]).concat(RAMPS.map(r => [r.x, r.z])); }
+  for (const k of m.parked) if (k.block && m.t > k.end) { k.gone = true; emit(m, 'unblock', { id: k.id, x: k.b.x, z: k.b.z }); } if (m.parked.some(k => k.block && k.gone)) m.parked = m.parked.filter(k => !k.block || !k.gone);
   for (const c of bodies) if (c.dead && m.t - c.deadT > RULES.wreckStays) { c.gone = true; emit(m, 'towed', { id: c.id }); }
   for (const c of m.cars) {
     if (c.gone) continue; const idle = { throttle: 0, steer: 0, hand: 1 };
@@ -145,6 +151,7 @@ c.blind = Math.max(0, c.blind - DT); for (const k of m.clouds) if (k.by !== c.id
       if (c.blind > 0 && c.brain) inp = { throttle: .55, steer: Math.sin(m.t * 2.3 + c.color * 2) * .8, hand: 0, power: 0 };
       for (const k of m.melons) if ((k.by !== c.id || m.t > k.end - 11.5) && c.b.y < 1 && !k.hit) { const dx = k.x - c.b.x, dz = k.z - c.b.z, co = Math.cos(c.b.h), si = Math.sin(c.b.h), lx = dx * co + dz * si, lz = -dx * si + dz * co; if (Math.abs(lx) > c.spec.hl + .3 || Math.abs(lz) > c.spec.hw + .3) continue; k.hit = true; c.b.slick = 1.1; c.b.w += (m.R() < .5 ? -1 : 1) * 5; emit(m, 'splat', { id: c.id, x: k.x, z: k.z, by: k.by }); if (k.by !== c.id) damage(m, c, 7, m.byId[k.by], Math.abs(lx) > c.spec.hl * .7 ? (lx > 0 ? 'front' : 'rear') : lz > 0 ? 'right' : 'left', [clamp(lx, -c.spec.hl, c.spec.hl), clamp(lz, -c.spec.hw, c.spec.hw)], [0, 0], 'melon'); }
     } else c.b.tractionMul = .45;
+    if (c.active === 'stop') inp = { ...inp, throttle: 0, hand: 1 };
     c.throttle = inp.throttle; c.hand = inp.hand; c.steerIn = inp.steer;
     // A battered car is slower and pulls towards its missing wheel, but it always drives.
     const hurt = (1 - Math.min(.16, c.zones.front * .0016)) * (1 - c.lost * .07) * (c.crit ? .9 : 1) * (c.broken.radiator ? .9 : 1), pull = (c.broken.steering || 0) * .1 + ((c.wheels[1] <= 0) - (c.wheels[0] <= 0)) * .16 + ((c.wheels[3] <= 0) - (c.wheels[2] <= 0)) * .07; if (!c.dead) c.b.tractionMul = 1 - c.lost * .1;
@@ -174,7 +181,7 @@ c.blind = Math.max(0, c.blind - DT); for (const k of m.clouds) if (k.by !== c.id
       me.b.vy += Math.min(8.5, kick * .62); me.b.y = Math.max(me.b.y, .03); me.b.vr += side * Math.min(9, kick * .72) * (1.6 / (me.spec.ht * .5 + .6)); me.b.vp += along * Math.min(2.2, kick * .16);
     }
     const da2 = h.v > 3 ? da : 0, db2 = h.v > 3 ? db : 0;
-    damage(m, a, da2, b, za, h.la, [h.nx * -1, h.nz * -1], 'ram'); damage(m, b, db2, a, zb, h.lb, [h.nx, h.nz], 'ram');
+    const who = (o, me) => o.block && o.owner !== me.id ? m.byId[o.owner] : o; damage(m, a, da2, who(b, a), za, h.la, [h.nx * -1, h.nz * -1], 'ram'); damage(m, b, db2, who(a, b), zb, h.lb, [h.nx, h.nz], 'ram');
   }
   for (const c of bodies) {
     if (c.rest) continue; const h = hitWalls(c.b, W); if (!h || h.v < 2) continue;
