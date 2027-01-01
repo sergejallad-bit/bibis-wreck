@@ -1,4 +1,4 @@
-// Robot matches without graphics: node tests/robots.mjs [matches] [cars]
+// Robot matches without graphics: node tests/robots.mjs [matches] [cars], RAIN=1 for wet roads
 import { createMatch, CAR_IDS } from '../public/src/sim/match.js';
 import { WORLD as W } from '../public/src/sim/world.js';
 import { speed } from '../public/src/sim/physics.js';
@@ -7,7 +7,7 @@ const TOTAL = +process.argv[2] || 12, K = +process.argv[3] || 6, SEED = +process
 const N = isMainThread ? 0 : workerData.n;
 const S = { win: {}, entries: {}, len: [], dmg: {}, causes: {}, still: 0, ticks: 0, out: 0, nan: 0, resets: 0, repairs: 0, powers: {}, hack: {}, roofs: 0, hits: [], timeouts: 0, vmax: 0, tick: 0, avg: {} };
 for (let g = 0; g < N; g++) {
-  const opts = { seed: 100 + SEED + g * J + workerData.j, players: Array.from({ length: K }, (_, i) => ({ car: CAR_IDS[(i + g * J + workerData.j) % CAR_IDS.length] })) }, m = createMatch(opts); const t0 = performance.now(); let n = 0;
+  const opts = { rain: !!process.env.RAIN, seed: 100 + SEED + g * J + workerData.j, players: Array.from({ length: K }, (_, i) => ({ car: CAR_IDS[(i + g * J + workerData.j) % CAR_IDS.length] })) }, m = createMatch(opts); const t0 = performance.now(); let n = 0;
   while (!m.over && m.t < LIMIT) {
     m.step(); n++;
     for (const e of m.events) { if (e.type === 'damage' && m.byId[e.id].car) { S.causes[e.cause] = (S.causes[e.cause] || 0) + e.amount; if (e.cause === 'ram' && e.amount > 1) S.hits.push(e.amount); } if (e.type === 'reset') S.resets++; if (e.type === 'repairDone') S.repairs++; if (/^phone|^hack/.test(e.type)) { S.hack[e.type] = (S.hack[e.type] || 0) + 1; if (e.type === 'hackBoom') { S.hack.blown = (S.hack.blown || 0) + e.shops.length; S.hack.caught = (S.hack.caught || 0) + m.hack.caught.length; S.hack.got = (S.hack.got || 0) + (m.byId[e.id].place === 1); } } if (e.type === 'power') S.powers[e.power] = (S.powers[e.power] || 0) + 1; }

@@ -1,5 +1,6 @@
 // The two bridges: a flyover along the highway, and one that passes the balconies of Medawar Street over Pasteur Street.
 import * as THREE from 'three';
+import { pool, GLOWS } from './sky.js';
 import { WORLD as W, DECK } from '../sim/world.js';
 import { rng, hyp } from '../sim/util.js';
 import { groundTextures, text } from './textures.js';
@@ -59,8 +60,8 @@ export function bridges(scene, inst) {
     for (let i = 14; i < n0 - 10; i += 27) if (d.C[i] > 2) { const s = (i / 27 | 0) % 2 ? 1 : -1; if (joined(i, s * (d.w + .5))) continue; const [x, z] = d.side(i, s * (d.w + .15)); lamps.push([x, d.Y[i] + .8 - W.land(x, z), z, Math.atan2(-d.U[i][1], d.U[i][0]) + (s > 0 ? Math.PI / 2 : -Math.PI / 2)]); }
     if (!d.ghost) for (const [e, k] of [[0, d.a], [1, d.b]]) { const i = e ? n0 - 1 : 0; if (k === 'g' && !d.under && hyp(d.X[i] - d.X[n0 - 1 - i], d.Z[i] - d.Z[n0 - 1 - i]) > 60) signs(scene, d, e); if (k === 'c') { for (let o = -d.w + 1.2; o < d.w; o += 2.4) { const [x, z] = d.side(i, o); jersey.push([x, d.Y[i] - W.land(x, z), z, Math.atan2(-d.U[i][1], d.U[i][0]) + Math.PI / 2]); } closed(scene, d, i, e ? -1 : 1); } }
   }
-  if (glow.p.length) glow.mesh(scene, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }), false);
-  const pole = new THREE.CylinderGeometry(.05, .08, 5.4, 7); pole.translate(0, 2.7, 0); inst(pole, new THREE.MeshStandardMaterial({ color: '#767b7c', roughness: .6, metalness: .3 }), lamps, null, true); const arm = new THREE.BoxGeometry(1.5, .07, .07); arm.translate(.7, 5.4, 0); inst(arm, new THREE.MeshStandardMaterial({ color: '#767b7c', roughness: .6 }), lamps, null, false, 200); const head = new THREE.BoxGeometry(.6, .1, .24); head.translate(1.4, 5.36, 0); inst(head, new THREE.MeshStandardMaterial({ color: '#a9adab', roughness: .5 }), lamps, null, false, 200);
+  if (glow.p.length) { const tube = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }); GLOWS.push([tube, 1, 1.1]); glow.mesh(scene, tube, false); }
+  const pole = new THREE.CylinderGeometry(.05, .08, 5.4, 7); pole.translate(0, 2.7, 0); inst(pole, new THREE.MeshStandardMaterial({ color: '#767b7c', roughness: .6, metalness: .3 }), lamps, null, true); const arm = new THREE.BoxGeometry(1.5, .07, .07); arm.translate(.7, 5.4, 0); inst(arm, new THREE.MeshStandardMaterial({ color: '#767b7c', roughness: .6 }), lamps, null, false, 200); const head = new THREE.BoxGeometry(.6, .1, .24); head.translate(1.4, 5.36, 0); { const lit = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.25, .75) }); GLOWS.push([lit, .4, 1.8]); inst(head, lit, lamps, null, false, 200); for (const l of lamps) pool(l[0] + Math.cos(l[3]) * 1.4, l[2] - Math.sin(l[3]) * 1.4, 14, [1, .7, .38], .9); }
   return jersey;
 }
 const AR = { 'Charles Helou Viaduct': 'جسر شارل حلو', 'Port Ramp': 'المرفأ', 'Port Bridge': 'جسر المرفأ', 'River Bridge': 'جسر النهر', 'Corniche Ramp': 'كورنيش النهر', 'River Ramp': 'كورنيش النهر', 'Armenia Bridge': 'جسر برج حمود' };

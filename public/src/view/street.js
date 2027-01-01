@@ -1,6 +1,7 @@
 // The street itself, after photos of Gemmayzeh and Mar Mikhael: worn asphalt with repairs, holes and standing water,
 // cracked cement tiles, wooden poles that lean, far too many cables, and everything people drop.
 import * as THREE from 'three';
+import { pool, GLOWS } from './sky.js';
 import { CITY } from '../data/city.js';
 import { WORLD as W, SHOPS, POTHOLE, LAYOUT, CELL, FX, field } from '../sim/world.js';
 import { Pack } from './pack.js';
@@ -143,7 +144,7 @@ export function poles(scene, inst, R, lod) {
   const at = (geo, col, L, rough = .7) => inst(geo, new THREE.MeshStandardMaterial({ color: col, roughness: rough }), L, wood); for (const y of [7.25, 6.75]) { const cr = new THREE.BoxGeometry(1.7, .1, .1); cr.translate(0, y, 0); at(cr, '#4d3a28', list, 1); }
   for (const x of [-.75, -.4, .4, .75]) { const g = new THREE.CylinderGeometry(.04, .06, .16, 6); g.translate(x, 7.38, 0); at(g, '#d9d4c4', list, .3); } const bx = new THREE.BoxGeometry(.5, .75, .4); bx.translate(.05, 5.9, .24); at(bx, '#8d9291', list.filter((_, i) => i % 3 === 0)); const mb = new THREE.BoxGeometry(.34, .44, .2); mb.translate(0, 1.7, .2); at(mb, '#a7a294', list.filter((_, i) => i % 2 === 1)); const tr = new THREE.CylinderGeometry(.4, .4, 1.05, 12); tr.translate(0, 5.9, -.55); at(tr, '#7d8583', list.filter((_, i) => i % 9 === 4));
   const nest = new THREE.TorusKnotGeometry(.32, .03, 70, 4, 3, 7); nest.scale(1, .75, .7); nest.translate(0, 6.5, .1); inst(nest, new THREE.MeshStandardMaterial({ color: '#15130f', roughness: .8 }), list.filter((_, i) => i % 5 < 3), null, false); const paper = new THREE.PlaneGeometry(.26, .36); paper.translate(0, 1.5, .175); inst(paper, new THREE.MeshStandardMaterial({ roughness: 1 }), list, (d, p, i) => ['#e9e2cf', '#d8cfb4', '#c9d4d8', '#e2b7a0'][i % 4], false);
-  inst(new THREE.SphereGeometry(.1, 7, 5), new THREE.MeshBasicMaterial({ color: new THREE.Color(3.4, 2.2, .9) }), bulbs, null, false);
+  const bulb = new THREE.MeshBasicMaterial({ color: new THREE.Color(3.4, 2.2, .9) }); GLOWS.push([bulb, .6, 1.5]); inst(new THREE.SphereGeometry(.1, 7, 5), bulb, bulbs, null, false); bulbs.forEach((b, i) => i % 3 || pool(b[0], b[2], 5, [1, .68, .34], .22));
 }
 
 /** Loose tiles, rubble, litter, weeds and manholes. Nothing here stops a car. */
