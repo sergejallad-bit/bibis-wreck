@@ -192,7 +192,7 @@ $('view').addEventListener('webglcontextlost', e => { e.preventDefault(); store.
 function finish(win) {
   if (mode === 'menu' || mode === 'demo' || !$('end').hidden || (win && me.dead)) return; snd.fanfare(win); const order = [...match.cars].sort((a, b) => (a.dead ? a.place : 0) - (b.dead ? b.place : 0)), n = match.alive().length;
   $('etitle').textContent = win ? 'Last car running!' : `Wrecked in place ${me.place}`; $('etext').textContent = win ? 'The neighbourhood is proud, and would like you to leave.' : 'Ticket on your burning car: "Parked over the line." Fine: everything you have.';
-  $('board').innerHTML = '<tr><th>Place<th>Driver<th>Wrecks<th>Damage</tr>' + order.map(c => `<tr class="${c === me ? 'me' : ''}"><td>${c.dead ? c.place : win ? 1 : 'running'}<td>${esc(c.name)}, ${esc(c.spec.kind.toLowerCase())}<td>${c.wrecks}<td>${Math.round(c.dealt)}</tr>`).join(''); $('watch').hidden = win || n < 2 || match.over; $('end').hidden = false; $('again').focus();
+  $('board').innerHTML = '<tr><th>Place<th>Driver<th>Wrecks<th>Damage</tr>' + order.map(c => `<tr class="${c === me ? 'me' : ''}"><td>${c.dead ? c.place : win ? 1 : 'running'}<td>${esc(c.name)}<td>${c.wrecks}<td>${Math.round(c.dealt)}</tr>`).join(''); $('watch').hidden = win || n < 2 || match.over; $('end').hidden = false; $('again').focus();
 }
 
 // ---------- frame ----------
