@@ -7,19 +7,25 @@ import { hyp, clamp } from '../sim/util.js';
 import { Face, lin, mul, jut, LIFT } from './face.js';
 import { landmark } from './city.js';
 import { isPort } from './port.js';
+import { pace } from '../sim/ground.js';
 import { SIGN_COUNT, text } from './textures.js';
 
 const L = a => a.map(h => lin(h));
 const soft = a => a.map(c => { const l = c[0] * .3 + c[1] * .6 + c[2] * .1; return c.map(v => v * .8 + l * .2); });
 export const PLASTER = soft(L(['#c69a55', '#b98d56', '#cbb086', '#dccfb0', '#d6c6a0', '#c79c8b', '#b88a7d', '#ad9790', '#c69b41', '#cdc3aa', '#b7ad99', '#a8b2b0', '#d9c7a8', '#c8a878', '#e0d8c4'])), SHUT = L(['#4a3324', '#3c2b21', '#5a4332', '#33403a', '#4b5a4c', '#4a3a30', '#3a4046', '#6f8a84']), FABRIC = L(['#8c3029', '#5f6d3a', '#cfc3a6', '#74482f', '#8c3029', '#44594a', '#9c4b33', '#55636c']), LAUNDRY = L(['#e6e0d2', '#8fa3b0', '#a8574a', '#d8cba9', '#5b6775', '#c6a15a', '#7d8f6a']), STONE = L(['#cdb58c', '#c2a87d', '#d3c09c', '#b89c72']), CREAM = lin('#e4dac2'), WOOD = L(['#8a5a31', '#6b4327', '#9a6a3c', '#54402f']), IRON = lin('#2a2826'), GREY = lin('#c9c7c0');
 
+/** Metres from the kerb of the nearest carriageway of the highway (99: far). */
+const HB = new Map(); for (const r of CITY.roads) if (r.c === 'highway') pace(r.p, 4, (x, z) => { const k = Math.floor(x / 24) + ',' + Math.floor(z / 24); (HB.get(k) || HB.set(k, []).get(k)).push([x, z, r.w]); });
+export const toHighway = (x, z) => { let m = 99; const a = Math.floor(x / 24), b = Math.floor(z / 24); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const q of HB.get((a + i) + ',' + (b + j)) || []) m = Math.min(m, hyp(q[0] - x, q[1] - z) - q[2]); return m; };
+/** The old railway station of Mar Mikhael: walls, trees and rails instead of new houses. */
+export const wild = (x, z) => x > 742 && x < 1222 && z < 20 - (x - 742) * .01 + Math.max(0, x - 1000) * .1 && z > -280;
 /** Houses missing from the map are filled in, so that the street is a street and not a wall. */
 export function infill(houseAt, R) {
-  const out = [], hw = CITY.roads.find(r => r.c === 'highway').p, far = (x, z) => { let m = 1e9; for (let i = 0; i + 1 < hw.length; i++) { const [ax, az] = hw[i], [bx, bz] = hw[i + 1], dx = bx - ax, dz = bz - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0, 1); m = Math.min(m, hyp(x - ax - dx * t, z - az - dz * t)); } return m; };
+  const out = [];
   const inside = (p, x, z) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };
-  const ok = (x, z) => W.distSolid(x, z) < -.1 && houseAt(x, z) > .35 && !out.some(b => inside(b.big, x, z)) && hyp(x - CITY.stairs[0], z - CITY.stairs[1] - 12) > 21 && SHOPS.every(s => hyp(s.x - x, s.z - z) > 11);
+  const ok = (x, z) => W.distSolid(x, z) < -.1 && houseAt(x, z) > .35 && !W.deckAt(x, z, 5) && !out.some(b => Math.abs(b.big[0][0] - x) < 24 && Math.abs(b.big[0][1] - z) < 24 && inside(b.big, x, z)) && hyp(x - CITY.stairs[0], z - CITY.stairs[1] - 12) > 21 && SHOPS.every(s => hyp(s.x - x, s.z - z) > 11);
   for (const ring of CITY.blocks) for (let i = 0; i < ring.length; i++) { const p = ring[i], q = ring[(i + 1) % ring.length], l = hyp(q[0] - p[0], q[1] - p[1]); if (l < 5) continue; const u = [(q[0] - p[0]) / l, (q[1] - p[1]) / l]; let n = [u[1], -u[0]]; const mx = (p[0] + q[0]) / 2, mz = (p[1] + q[1]) / 2; if (W.distSolid(mx + n[0] * 1.2, mz + n[1] * 1.2) < W.distSolid(mx - n[0] * 1.2, mz - n[1] * 1.2)) n = [-n[0], -n[1]];
-    for (let s = .05; s < l - 4.5;) { let done = 0; for (let w = Math.min(l - s, 9 + R() * 7); w >= 5 && !done; w -= 1.5) for (const d of [11, 8, 5.5]) { const P = (a, b) => [p[0] + u[0] * a - n[0] * b, p[1] + u[1] * a - n[1] * b]; let good = far(...P(s + w / 2, 0)) > 20; for (let a = .25; good && a <= w - .2; a += (w - .5) / 5) for (let b = .6; good && b <= d; b += (d - .6) / 4) good = ok(...P(s + a, b)); if (!good) continue; out.push({ p: [P(s, .02), P(s + w, .02), P(s + w, d), P(s, d)], big: [P(s + .1, -.5), P(s + w - .1, -.5), P(s + w - .1, d), P(s + .1, d)], d: 0, f: null, fill: 1 }); s += w; done = 1; break; } if (!done) s += 1.2; } }
+    for (let s = .05; s < l - 4.5;) { let done = 0; for (let w = Math.min(l - s, 9 + R() * 7); w >= 5 && !done; w -= 1.5) for (const d of [11, 8, 5.5]) { const P = (a, b) => [p[0] + u[0] * a - n[0] * b, p[1] + u[1] * a - n[1] * b]; let good = toHighway(...P(s + w / 2, 0)) > 6 && !wild(...P(s + w / 2, 4)); for (let a = .25; good && a <= w - .2; a += (w - .5) / 5) for (let b = .6; good && b <= d; b += (d - .6) / 4) good = ok(...P(s + a, b)); if (!good) continue; out.push({ p: [P(s, .02), P(s + w, .02), P(s + w, d), P(s, d)], big: [P(s + .1, -.5), P(s + w - .1, -.5), P(s + w - .1, d), P(s + .1, d)], d: 0, f: null, fill: 1 }); s += w; done = 1; break; } if (!done) s += 1.2; } }
   return out;
 }
 
@@ -34,7 +40,7 @@ export function split(list, R) {
 /** The port draws its own buildings. The old outlines still roll the dice, so that every other house keeps its look. */
 const nothing = new Proxy({}, { get: () => ({ quad() {}, tri() {} }) });
 export function houses(list, B0, R, ctx) {
-  const { people, pots, tanks, dishes, faces, huts, vines, scene } = ctx, pick = a => a[(R() * a.length) | 0]; let sign = 0, paper = 0;
+  const { people, pots, tanks, dishes, faces, huts, vines, scene, mass } = ctx, pick = a => a[(R() * a.length) | 0]; let sign = 0, paper = 0;
   const shade = (c, k = .1) => { const t = 1 - k + R() * k * 2; return [c[0] * t, c[1] * t, c[2] * t]; };
   const cellUv = i => { const u = (i % 4) / 4, v = 1 - (((i / 4) | 0) + 1) / 4; return [u + .03, v + .012, u + .22, v + .185]; };
   const paperUv = (kind, i) => kind === 'tag' ? [(i % 4) / 4, .5 - ((i >> 2) % 2) * .25 - .25, (i % 4 + 1) / 4, .5 - ((i >> 2) % 2) * .25] : [(i % 8) / 8, .5 + ((i >> 3) % 2) * .25, (i % 8 + 1) / 8, .75 + ((i >> 3) % 2) * .25];
@@ -57,6 +63,7 @@ export function houses(list, B0, R, ctx) {
       if (!hip) { F.box('wall', 0, len, H, H + .85, -.25, 0, mul(style === 'modern' ? col : trim, .95), true); if (street && R() < .3) F.rail(.1, len - .1, H + .85, -.1, .5); }
       if (hip) { const k = .52, up = 1.5 + Math.sqrt(size) * .11, c = [cx, cz], o = .55, ex = (v, z) => [v[0] + n[0] * z, v[1] + n[1] * z], A = F.p(0, 0), Z = F.p(len, 0), l = ex([A[0], A[2]], o), q = ex([Z[0], Z[2]], o), li = [A[0] + (c[0] - A[0]) * k, A[2] + (c[1] - A[2]) * k], qi = [Z[0] + (c[0] - Z[0]) * k, Z[2] + (c[1] - Z[2]) * k], y0 = H + .1, y1 = H + up, e1 = [q[0] - l[0], 0, q[1] - l[1]], e2 = [li[0] - l[0], up, li[1] - l[1]], nn = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]], ll = Math.hypot(...nn) || 1, sg = nn[1] < 0 ? -1 : 1, N = nn.map(v => v * sg / ll), h = Math.hypot(...e2) * .5; B.roof.quad([l[0], y0, l[1]], [q[0], y0, q[1]], [qi[0], y1, qi[1]], [li[0], y1, li[1]], N, [0, 0, len * .5, h], [1, 1, 1]); F.box('metal', -.5, len + .5, H + .02, H + .14, .48, .62, GREY); }
     });
+    if (!gone) mass.add(Q, lo - .5, H + base + (hip ? 1.5 : .8), mul(col, .8), hip ? lin('#a2542f') : lin('#a79d8a'), area);
     const shape = Q.map(p => new THREE.Vector2(p[0], p[1])), inn = hip ? .52 : 0, ry = hip ? H + 1.5 + Math.sqrt(size) * .11 : H + .08; for (const t of THREE.ShapeUtils.triangulateShape(shape, [])) { const v = t.map(i => [Q[i][0] + (cx - Q[i][0]) * inn, ry, Q[i][1] + (cz - Q[i][1]) * inn]), cr = (v[1][0] - v[0][0]) * (v[2][2] - v[0][2]) - (v[1][2] - v[0][2]) * (v[2][0] - v[0][0]); B.wall.tri(cr > 0 ? [v[0], v[2], v[1]] : v, [0, 1, 0], hip ? lin('#a2542f') : lin(port ? '#868b8b' : '#a79d8a')); }
     if (!hip && !sacred && !port && b.d < 90) { for (let j = 0; j < 2 + size / 120; j++) { const p = pick(Q), t = .2 + R() * .5, at = k => [p[0] + (cx - p[0]) * k, H + .1, p[1] + (cz - p[1]) * k]; if (R() < .75) tanks.push(at(t)); if (R() < .8) dishes.push(at(t * 1.5)); } if (size > 60) huts.push([cx + (R() - .5) * 2, H, cz + (R() - .5) * 2, rot * 6]); }
     if (sacred && size > 60) landmark(scene, b, cx, cz, H, size);

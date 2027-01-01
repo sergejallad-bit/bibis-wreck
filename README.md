@@ -32,7 +32,17 @@ Gamepads work too. On a phone, the left thumb steers and the right thumb drives 
 - `public/src/data/city.js` the street plan, made by `tools/build_city.py`.
 - `public/vendor/` three.js r180 (MIT licence).
 
+## The map
+
+The streets inside the green zone (George Haddad Avenue to the river, Charles Helou Avenue to Gouraud and Armenia Street) are the real ones at real size: plan, names, widths, bridges, ramps, underpasses and ground heights. `tools/build_map.py` writes `public/src/data/city.js` from Overture Maps extracts and terrain tiles; do not edit that file by hand. Building heights are estimated and the repair shops are invented.
+
+- `sim/ground.js`: street heights, bridges and underpasses. `sim/world.js`: collisions on every level.
+- `view/roads.js`: lines, crossings, barriers, gantries, name plates. `view/bridges.js`: everything on another level. `view/pack.js`: small vertices, so that the whole map fits in memory.
+
 ## Tests
+
+`node tests/decks.mjs` drives every bridge and underpass both ways. `node tests/shot.mjs tests/watch.mjs` loses on purpose and watches the rest.
+
 
     npm install
     npm run robots      # 100 matches between computer drivers: balance, match length, stuck cars

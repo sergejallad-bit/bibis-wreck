@@ -7,11 +7,13 @@ import { makeBody, drive, hitWalls, hitCars, fwd, speed } from './physics.js';
 import { makeBrain, aiInput } from './ai.js';
 
 export const DT = 1 / 60;
-export const RULES = { dmg: .34, wall: .22, maxHit: 48, wreckStays: 22, lastLegs: 34, burnDown: 1.25, desperate: 1.35, resetWait: 4, closing: 420, tokensPerWreck: 5, coinCount: 26, coinBack: 14, repairTime: 4, repairHeal: 60, repairWait: 14, priceStart: 3, priceStep: 2, boostPrice: 3, creditTime: 7, aiVsHuman: .8 };
+export const RULES = { dmg: .34, wall: .22, maxHit: 48, wreckStays: 22, lastLegs: 34, burnDown: 1.25, desperate: 1.35, resetWait: 4, closing: 420, tokensPerWreck: 5, coinCount: 38, coinBack: 14, repairTime: 4, repairHeal: 60, repairWait: 14, priceStart: 3, priceStep: 2, boostPrice: 3, creditTime: 7, aiVsHuman: .8 };
 
 /** opts: {seed, players:[{car, human?, name?, color}]} */
 export function createMatch(opts) {
   const R = rng(opts.seed ?? 1), L = LAYOUT, order = L.spawns.map((_, i) => i);
+  // Everybody starts in the same part of town: one place at random, then the places around it.
+  const mid = L.spawns[Math.floor(R() * order.length)], far = i => hyp(L.spawns[i].x - mid.x, (L.spawns[i].z - mid.z) * 1.6); order.sort((a, b) => far(a) - far(b)); order.length = Math.min(order.length, opts.players.length + 4);
   for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
   const m = { t: 0, R, cars: [], parked: [], byId: {}, coins: [], events: [], clouds: [], melons: [], over: false, winner: null, shops: SHOPS.map(s => ({ ...s, user: null, ready: 0, progress: 0 })), props: L.props.map(p => ({ ...p, g: W.at(p.x, p.z), alive: true })) };
   let bot = Math.floor(R() * 7);
@@ -29,7 +31,8 @@ export function createMatch(opts) {
   m.step = inputs => step(m, inputs || {});
   return m;
 }
-function lightCoin(m) { const off = m.coins.filter(c => !c.on && !c.drop && !c.air); if (off.length) m.R.pick(off).on = true; }
+/** Bolts light up where the cars are, so that there is always something to look for nearby. */
+function lightCoin(m) { const off = m.coins.filter(c => !c.on && !c.drop && !c.air), A = m.cars.filter(c => !c.dead); if (!off.length) return; const c = A.length ? m.R.pick(A).b : null, near = c ? off.filter(k => { const d = hyp(k.x - c.x, k.z - c.z); return d > 25 && d < 190; }) : off; m.R.pick(near.length ? near : off).on = true; }
 /** g: how high the road is where it happened. */
 const emit = (m, type, d) => m.events.push({ type, t: m.t, g: (d.a || d.id) && m.byId[d.a || d.id] ? m.byId[d.a || d.id].b.g : 0, ...d });
 const level = (a, b, k = 2.5) => Math.abs(a.g - b.g) < k; // on the same road, not above or below it
@@ -115,9 +118,9 @@ function usePower(m, c) {
 /** Puts a jammed car back on its wheels at the nearest open spot. */
 function reset(m, c) {
   c.resetT = m.t; const b = c.b; let spot = null;
-  for (let r = 4.5; r < 27 && !spot; r += 3) for (let i = 0; i < 8 && !spot; i++) { const a = i * .785 + b.h, [x, z] = W.open(b.x + Math.cos(a) * r, b.z + Math.sin(a) * r); if (W.dist(x, z) > 1.75 && [...m.cars, ...m.parked].every(o => o === c || o.gone || hyp(o.b.x - x, o.b.z - z) > 6)) spot = [x, z]; }
-  if (!spot) return; [b.x, b.z] = spot; b.g = W.at(b.x, b.z); b.rise = 0; b.vx = b.vz = b.w = b.roll = b.pitch = b.vr = b.vp = b.roof = 0; b.y = 1.1; b.vy = 0;
-  let bd = 0; for (let i = 0; i < 16; i++) { const h = i * .3927; let t = 0; while (t < 50 && W.dist(b.x + Math.cos(h) * t, b.z + Math.sin(h) * t) > 1.6) t++; if (t > bd) { bd = t; b.h = h; } }
+  for (let r = 4.5; r < 27 && !spot; r += 3) for (let i = 0; i < 8 && !spot; i++) { const a = i * .785 + b.h, [x, z, y] = W.openAt(b.x + Math.cos(a) * r, b.z + Math.sin(a) * r, b.g + .5); if (W.dist(x, z, y + .5) > 1.75 && [...m.cars, ...m.parked].every(o => o === c || o.gone || Math.abs(o.b.g - y) > 3 || hyp(o.b.x - x, o.b.z - z) > 6)) spot = [x, z, y]; }
+  if (!spot) return; [b.x, b.z, b.g] = spot; b.rise = 0; b.vx = b.vz = b.w = b.roll = b.pitch = b.vr = b.vp = b.roof = 0; b.y = 1.1; b.vy = 0;
+  let bd = 0; for (let i = 0; i < 16; i++) { const h = i * .3927; let t = 0; while (t < 50 && W.dist(b.x + Math.cos(h) * t, b.z + Math.sin(h) * t, b.g + .5) > 1.6) t++; if (t > bd) { bd = t; b.h = h; } }
   emit(m, 'reset', { id: c.id });
 }
 
@@ -231,7 +234,7 @@ c.blind = Math.max(0, c.blind - DT); for (const k of m.clouds) if (k.by !== c.id
 
 function shop(m, s) {
   if (m.t > RULES.closing && !s.user) { if (!m.closed) { m.closed = true; emit(m, 'closing', {}); } s.ready = 1e9; return; } // late in the match nobody gets saved any more
-  const on = c => !c.dead && hyp(s.x - c.b.x, s.z - c.b.z) < 3.4 && speed(c.b) < 2.2 && !c.b.roof;
+  const on = c => !c.dead && Math.abs(c.b.g - s.y) < 2.5 && hyp(s.x - c.b.x, s.z - c.b.z) < 3.4 && speed(c.b) < 2.2 && !c.b.roof;
   if (s.user) {
     const c = m.byId[s.user];
     if (!on(c)) { c.repairing = false; s.user = null; s.ready = m.t + 4; emit(m, 'repairStop', { id: c.id }); return; }
