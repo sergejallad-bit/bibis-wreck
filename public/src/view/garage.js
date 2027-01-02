@@ -25,6 +25,8 @@ export function wheel(r, w, style = 'steel', col = '#b9bec2') {
 
 // ---------- shared pieces ----------
 function setup(k, M) { const { xf, xr, r, W, belt, L, H: h } = M, R = r + .16, xn = xf + r + .12, xt = xr - r - .12; k.uvOf = mapper(L, h); k.solid = null; k.slices = [x => x - xn, x => x - xt, (x, y) => y - belt - .02, (x, y, z) => abs(z) - W * .7, x => abs(x - xf) - R, x => abs(x - xr) - R]; return { L, belt, wheels: [xf, xr, r, M.w, M.z], plate: M.plate, core: M.core, smoke: M.smoke, style: M.style, rim: M.rim, top: h }; }
+/** The whole car smaller (or larger), in proportion. */
+function resize(k, M, s) { const seen = new Set(); for (const p in k.groups) for (const m in k.groups[p]) for (const g of k.groups[p][m]) if (!seen.has(g)) { seen.add(g); g.scale(s, s, s); } const a = A => A && A.map(v => (typeof v === 'number' ? v * s : v)); return { ...M, L: M.L * s, belt: M.belt * s, top: M.top * s, wheels: a(M.wheels), core: a(M.core), smoke: a(M.smoke), plate: M.plate.map((v, i) => (i === 2 || typeof v !== 'number' ? v : v * s)) }; }
 /** round lamp facing forward (d = 1) or back (-1) */
 function lamp(k, x, y, z, r, c = WARM, d = 1, part = 'body') { const o = { rot: [0, 0, -H * d], part }; k.cyl(r * 1.16, r * 1.22, .05, 'chrome', CH, [x - d * .012, y, z], { ...o, sides: 20 }); const g = new THREE.SphereGeometry(r, 16, 5, 0, 6.2832, 0, H); g.scale(1, .28, 1); k.put(g, 'glow', c, { at: [x + d * .01, y, z], ...o }); }
 function bars(k, x, y0, y1, z0, z1, n, c = CH, mat = 'chrome', t = .012, part = 'body') { for (let i = 0; i < n; i++) k.box(.02, t, z1 - z0, mat, c, [x, y0 + (i + .5) * (y1 - y0) / n, (z0 + z1) / 2], { part }); }
@@ -47,7 +49,7 @@ const HAT = {
   tache: (k, x, h, z, o) => { k.box(.05, .05, .17, 'trim', '#2a1d16', [x + .162, h - .05, z], o); k.cyl(.01, .01, .12, 'trim', '#f4f1ea', [x + .22, h - .085, z + .05], { ...o, rot: [0, 0, H] }); },
   shades: (k, x, h, z, o) => { k.box(.05, .065, .29, 'trim', '#050505', [x + .15, h + .042, z], o); k.ball(.12, 'trim', '#19120e', [x + .03, h + .19, z], { ...o, scale: [1.3, .7, 1] }); k.put(new THREE.TorusGeometry(.13, .014, 5, 16), 'chrome', '#d9a520', { ...o, rot: [H, 0, 0], at: [x, h - .24, z] }); },
   phone: (k, x, h, z, o) => { k.box(.03, .2, .11, 'trim', '#0b0b0c', [x + .44, h - .12, z + .12], { ...o, rot: [0, 0, .3] }); k.box(.012, .17, .09, 'glow', '#7fd0ff', [x + .422, h - .12, z + .12], { ...o, rot: [0, 0, .3] }); },
-  son: (k, x, h, z, o) => { HAT.phone(k, x, h, z, o); k.ball(.19, 'trim', '#24406e', [x - .02, h + .075, z], { ...o, scale: [1, .82, 1] }); k.box(.17, .02, .22, 'trim', '#1b3050', [x - .22, h + .07, z], o); },
+  peak: (k, x, h, z, o) => { HAT.phone(k, x, h, z, o); k.ball(.19, 'trim', '#24406e', [x - .02, h + .075, z], { ...o, scale: [1, .82, 1] }); k.box(.17, .02, .22, 'trim', '#1b3050', [x - .22, h + .07, z], o); },
   gel: (k, x, h, z, o) => { k.ball(.17, 'trim', '#0d0a08', [x + .015, h + .15, z], { ...o, scale: [1.05, .62, .9] }); k.box(.045, .05, .27, 'trim', '#08090a', [x + .152, h + .042, z], o); k.ball(.13, 'trim', '#17100c', [x + .07, h - .1, z], { ...o, scale: [.95, .7, 1.02] }); },
   cap: (k, x, h, z, o) => { k.ball(.19, 'trim', '#8e2a22', [x - .02, h + .08, z], { ...o, scale: [1, .8, 1] }); k.box(.18, .02, .24, 'trim', '#74201a', [x + .2, h + .1, z], o); },
   straw: (k, x, h, z, o) => { k.cyl(.3, .31, .02, 'trim', '#c9a860', [x, h + .12, z], o); k.cyl(.15, .18, .14, 'trim', '#c9a860', [x, h + .19, z], o); k.cyl(.184, .186, .035, 'trim', '#7c2f26', [x, h + .145, z], o); },
@@ -158,15 +160,15 @@ BUILD.suv = (k, [a, b]) => {
   block(k, [-1.95, -1.6], [1.575, 1.615], .58, .03, '#1b1c1e', 'enamel', 'spoiler', [.1, .02, .15]); mirror(k, .78, 1.2, .8, { w: .2, h: .14, c: a, mat: 'enamel', arm: .05 }); handle(k, -.18, .93, .94, ['doorL', 'doorR']); handle(k, -.98, .95, .94, 'body'); wipers(k, [[[1.14, 1.09, 0], [.92, 1.21, -.55]]]); seats(k, [[-.05, -.38, .38], [-.95, -.44, 0, .44]], .98, '#2b2b2d', .6); cockpit(k, .78, 1.1, .8, -.38); k.box(.02, .14, .24, 'glow', '#5b8fb8', [.66, 1.19, 0]); engine(k, 1.5, .88); driver(k, .05, 1.38, -.38, .84, '#e0ad88', '#5b3a22', '#5796a0', HAT.phone, .68); return M;
 };
 
-/** The small white hatchback that belongs to somebody's mother. Round wherever it can be. */
+/** The small white hatchback with two doors. Round wherever it can be. */
 BUILD.micra = (k, [a]) => {
-  const W = .835, M = setup(k, { xf: 1.13, xr: -1.32, r: .3, w: .19, z: W - .12, W, belt: .96, L: 1.89, H: 1.53, core: [1.5, .36], plate: ['MAMA 1', .425, 1, 1.895, -1.885], smoke: [1.5, 1], style: 'seven', rim: '#c9cdd0' });
+  const W = .835, M = setup(k, { xf: 1.13, xr: -1.32, r: .3, w: .19, z: W - .12, W, belt: .96, L: 1.89, H: 1.53, core: [1.5, .36], plate: ['SIZE XS', .425, 1, 1.895, -1.885], smoke: [1.5, 1], style: 'seven', rim: '#c9cdd0' });
   const P = curve([[-1.9, .98], [-1.4, 1.02], [-.8, 1.0], [.5, .97], [.95, .97], [1.3, .925], [1.6, .835], [1.8, .71], [1.9, .59]]), bump = (x, c, w) => Math.exp(-(((x - c) / w) ** 2));
   const low = (x, y, z) => { const a = abs(z); return all(.13, a - (W + .012 - .028 * (1 - bump(x, 1.13, .4)) * (1 - bump(x, -1.32, .4)) - .1 * ((y - .6) / .42) ** 2 * (y > .6 ? 1 : .45) - .05 * abs(x / 1.89) ** 4 - (x > 1.25 ? .2 * (x - 1.25) ** 2 : 0)), y - P(x) + .05 * a * a - .035 * bump(a, .6, .16) * bump(x, 1.35, .42), .2 - y, x - 1.875 + .24 * a * a + .35 * Math.max(0, .36 - y), -1.87 + .13 * a * a + .2 * Math.max(0, y - .62) - x); };
   const up = (x, y, z) => { const a = abs(z), h = y - .95; return all(.1, a - (.76 - .27 * h - .1 * h * h - .035 * (x + .3) ** 2), (x - 1.1 + h * 1.28 + .17 * h * h + .16 * a * a) * .6, (-x - 1.825 + h * .46 + .25 * h * h + .16 * a * a) * .88, y - 1.505 + .075 * (x + .22) ** 2 + .09 * a * a, .85 - y); };
   const G = new Skin(k, up, [-1.9, 1.15, .85, 1.52, .79], .09), B = new Skin(k, low, [-1.92, 1.92, .18, 1.08, .86], [.085, .065, .085]); G.drop(low); B.drop(up); const c = { seal: .012 }, g = ['glassL', 'glassR'];
   G.glass(onEnd([[-.66, 1.0], [.66, 1.0], [.53, 1.405], [-.53, 1.405]], .06, .2), 'glassF'); G.glass(onEnd([[-.55, 1.1], [.55, 1.1], [.47, 1.37], [-.47, 1.37]], .07, -1.35), 'glassB');
-  G.glass(onSide([[.73, 1.02], [.4, 1.3], [.17, 1.4], [-.2, 1.415], [-.2, 1.02]], .04), g, { ...c, open: 1 }); G.glass(onSide([[-.27, 1.02], [-.27, 1.415], [-.8, 1.385], [-1.12, 1.24], [-1.17, 1.08]], .05), g, c); G.paint();
+  G.glass(onSide([[.73, 1.02], [.4, 1.3], [.17, 1.4], [-.58, 1.405], [-.58, 1.02]], .04), g, { ...c, open: 1 }); G.glass(onSide([[-.67, 1.02], [-.67, 1.395], [-.85, 1.375], [-1.12, 1.24], [-1.17, 1.08]], .05), g, c); G.paint();
   // big surprised eyes, a small smile with a wide mouth under it
   B.swap(onPair([[.44, .66], [.62, .6], [.76, .68], [.74, .84], [.6, .875], [.47, .79]], .055, 1.1), -.02, 'chrome', '#dfe4e6'); for (const s of [1, -1]) { lamp(k, 1.665, .745, s * .565, .068, '#fffaf0'); k.ball(.05, 'glow', AMBER, [1.53, .735, s * .7], { scale: [.9, 1.2, .6] }); k.ball(.038, 'glow', WARM, [1.725, .69, s * .475]); }
   B.swap(onEnd([[-.33, .735], [.33, .735], [.38, .69], [.3, .65], [-.3, .65], [-.38, .69]], .02, 1.5), .01, 'chrome', CH); k.put(new THREE.CapsuleGeometry(.026, .5, 4, 10), 'trim', '#0d0e0f', { at: [1.852, .692, 0], rot: [H, 0, 0] }); k.cyl(.05, .05, .02, 'chrome', CH, [1.865, .745, 0], { rot: [0, 0, H], sides: 20 });
@@ -174,13 +176,13 @@ BUILD.micra = (k, [a]) => {
   B.swap((x, y, z) => [outline([[.58, .69], [.9, .69], [.9, .94], [.65, .94]], .03)(abs(z), y), x + 1.56], .008, 'glow', RED); B.swap((x, y, z) => [outline([[.57, .635], [.9, .635], [.9, .68], [.58, .68]], .01)(abs(z), y), x + 1.6], .006, 'glow', '#d9b48c');
   B.arch(1.13, .3, .365, W, { z: .45 }).arch(-1.32, .3, .36, W, { z: .45 });
   B.panel((x, y, z) => all(.05, y - .555, 1.56 - x), 'bumperF'); B.panel((x, y, z) => all(.05, y - .54, x + 1.6), 'bumperR'); B.panel((x, y, z) => all(.05, abs(z) - .54, x + 1.5, .56 - y), 'boot'); B.panel((x, y, z, p, q) => [outline([[1.68, -.4], [1.68, .4], [1.5, .55], [.98, .66], [.98, -.66], [1.5, -.55]], .05)(x, z), .3 - q], 'hood');
-  B.seam(onSide([[-.24, .3], [-.24, 1.1], [-1.24, 1.1], [-1.16, .78], [-.9, .6], [-.86, .3]], .04)); B.panel(onSide([[.78, .3], [.84, 1.1], [-.22, 1.1], [-.22, .3]], .04), ['doorL', 'doorR']); B.paint();
+  B.seam(onSide([[.78, .3], [.84, 1.1], [-.64, 1.1], [-.64, .3]], .05)); B.panel(onSide([[.78, .3], [.84, 1.1], [-.64, 1.1], [-.64, .3]], .05), ['doorL', 'doorR']); B.paint();
   k.box(.62, .02, .3, 'trim', '#151617', [-1.55, .24, 0]); block(k, [-1.62, -1.34], [1.365, 1.4], .5, .03, a, 'enamel', 'spoiler', [.09, .02, .12]); k.box(.02, .018, .3, 'glow', RED, [-1.615, 1.383, 0], { part: 'spoiler' });
-  mirror(k, .68, 1.06, .75, { w: .17, h: .135, c: a, mat: 'enamel', arm: .04 }); handle(k, -.1, .84, .835, ['doorL', 'doorR'], a); handle(k, -1.0, .86, .83, 'body', a); wipers(k, [[[1.03, .985, .05], [.86, 1.1, -.5]], [[1.03, .985, .5], [.84, 1.12, .05]]]); rod(k, [.12, 1.49, 0], [-.13, 1.72, 0], .006, 'trim', '#101010'); pipe(k, -1.84, .22, -.45, .025);
+  mirror(k, .68, 1.06, .75, { w: .17, h: .135, c: a, mat: 'enamel', arm: .04 }); handle(k, -.5, .84, .835, ['doorL', 'doorR'], a); wipers(k, [[[1.03, .985, .05], [.86, 1.1, -.5]], [[1.03, .985, .5], [.84, 1.12, .05]]]); rod(k, [.12, 1.49, 0], [-.13, 1.72, 0], .006, 'trim', '#101010'); pipe(k, -1.84, .22, -.45, .025);
   seats(k, [[-.02, -.35, .35], [-.85, -.38, 0, .38]], .84, '#3a3d42', .58); cockpit(k, .72, .97, .74, -.35); engine(k, 1.3, .68); flaps(k, [], .3, W);
   // a box of tissues on the shelf, as the law demands, a knitted cushion and a little tree that smells of pine
   k.box(.15, .09, .26, 'trim', '#d98aa6', [-1.42, 1.04, .1]); k.box(.155, .03, .265, 'trim', '#c9a24a', [-1.42, 1.03, .1]); k.ball(.055, 'trim', '#ffffff', [-1.42, 1.11, .1], { scale: [.7, 1.1, 1.2] }); k.ball(.13, 'trim', '#7f9fb8', [-1.36, 1.06, -.28], { scale: [.5, .8, 1.1] }); k.cyl(.003, .003, .12, 'trim', '#ddd', [.5, 1.3, 0]); k.cyl(0, .045, .11, 'trim', '#2f7a44', [.5, 1.2, 0]);
-  driver(k, .02, 1.25, -.35, .78, '#d9a57e', '#2b1b12', '#b8433a', HAT.son, .7); return M;
+  driver(k, .02, 1.25, -.35, .78, '#d9a57e', '#2b1b12', '#b8433a', HAT.peak, .7); return resize(k, M, .92);
 };
 
 /** German, square and older than its driver. In Lebanon everybody calls it the duck, and nobody knows why. */
