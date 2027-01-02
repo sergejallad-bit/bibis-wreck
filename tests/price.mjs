@@ -6,6 +6,7 @@ export default async ({ page, shot }) => {
   await page.evaluate(() => document.getElementById('start').click()); await run(3.3);
   await page.evaluate(() => { for (const c of BW.match.cars.slice(1)) { c.brain.think = 1e9; Object.assign(c.b, { x: 900 + c.b.x % 90, z: -240 }); } });
   let b = await box(); ok('a round starts with the price', b.n === '0/3' && b.t === '3 more for a repair', JSON.stringify(b));
+  ok('the words can be read', await page.evaluate(() => { const e = document.getElementById('price').firstChild, r = e.getBoundingClientRect(); return parseFloat(getComputedStyle(e).fontSize) >= 11 && r.width > 40 && r.height > 10; }));
   [, b] = await has('', 2, { hp: 40 }); ok('counts down what is missing', b.n === '2/3' && b.t.startsWith('1 more') && b.h === 'Collect 1 more for a repair', JSON.stringify(b)); await shot(tag + 'price_missing');
   [, b] = await has('', 4); ok('says when it is enough', b.n === '4/3' && b.t === 'Enough for a repair', JSON.stringify(b)); await shot(tag + 'price_enough');
   await page.evaluate(() => { const me = BW.me, q = BW.match.shops[0]; Object.assign(me.b, { x: q.x, z: q.z, g: q.y, y: 0, vy: 0, roll: 0, pitch: 0, h: -1.53, vx: 0, vz: 0, w: 0 }); BW.views.get(me.id).prev = { ...me.b }; });
