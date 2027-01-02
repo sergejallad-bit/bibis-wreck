@@ -53,7 +53,7 @@ The server looks for a new version of `main` every five minutes and takes it as 
 
 ## The map
 
-The streets inside the green zone (George Haddad Avenue to the river, Charles Helou Avenue to Gouraud and Armenia Street) are the real ones at real size: plan, names, widths, bridges, ramps, underpasses and ground heights. `tools/build_map.py` writes `public/src/data/city.js` from Overture Maps extracts and terrain tiles; do not edit that file by hand. Streets that leave the zone continue on their real course until they meet the map again; a few links under 30 m, the turning circles of real dead ends and the turning places where the river bridges close are invented. Building heights are estimated and the repair shops are invented.
+The streets inside the green zone (George Haddad Avenue to the river, Charles Helou Avenue to Gouraud and Armenia Street) are the real ones at real size: plan, names, widths, bridges, ramps, underpasses and ground heights. `tools/build_map.py` writes `public/src/data/city.js` from Overture Maps extracts and terrain tiles; do not edit that file by hand. Streets that leave the zone continue on their real course until they meet the map again; a few links under 30 m, the turning circles of real dead ends and the turning places where the river bridges close are invented. Most building heights are typical values and the repair shops are invented.
 
 - `sim/ground.js`: street heights, bridges and underpasses. `sim/world.js`: collisions on every level.
 - `view/roads.js`: lines, crossings, barriers, gantries, name plates. `view/bridges.js`: everything on another level. `view/pack.js`: small vertices, so that the whole map fits in memory.
@@ -78,14 +78,14 @@ Fastest (-1), Light (0), Balanced (1) and Rich (2), stored as `bw-q2`. `guess()`
 
 ## Buildings
 
-- `tools/build_skyline.py` writes `public/src/data/skyline.js`: measured heights and red roofs for every house in the game, and plain outlines of the city around it.
+- `tools/build_skyline.py` writes `public/src/data/skyline.js`: heights and red roofs for every house in the game, and plain outlines of the city around it.
 - `tools/bake/` models every piece of a facade (arches, shutters, shop fronts, balconies' doors, bare sides) as real geometry, and renders it once with soft shadows into `public/facades/*.webp`. `node tools/bake/bake.mjs` renders all pieces (about 8 minutes); add names to render only some, as a test, into `shots/`. The list of pieces is `public/src/view/modules.js`.
 - `public/src/view/skin.js` draws a whole column of windows as one rectangle. The shader picks another variant, paint, open or closed shutters, wear and lit windows for every window.
 - `public/src/view/houses.js` decides what each house is (`character()`): old and worn, renovated, or modern, by its height, roof and street. `KNOWN` holds the real buildings. Balconies, cornices, brackets and shops are real geometry near the camera.
 - `public/src/view/places.js` has the mosque and the stairs.
 ## Credits
 
-Street plan and building outlines © OpenStreetMap contributors, available under the [Open Database License](https://opendatacommons.org/licenses/odbl/), via [Overture Maps Foundation](https://overturemaps.org). Building heights come from [GlobalBuildingAtlas](https://github.com/zhu-xlab/GlobalBuildingAtlas) (TU Munich, **CC BY-NC 4.0: replace them before the game is ever sold**), corrected against known buildings. Red tile roofs were found in Copernicus Sentinel-2 pictures (contains modified Copernicus Sentinel data). House fronts are invented, except for a few modelled by hand after photos. Real places of worship appear only as scenery.
+Street plan and building outlines © OpenStreetMap contributors, with footprints by Microsoft, available under the [Open Database License](https://opendatacommons.org/licenses/odbl/), via [Overture Maps Foundation](https://overturemaps.org). Everything in the game may be used in a game that is sold, as long as these credits stay in the game (Controls sheet) and `public/src/data/` stays available under the same license. Tower heights are mapped in OpenStreetMap or published for that building; the other building heights are typical values chosen by `typical()` in `tools/build_skyline.py`, not measurements. Until January 2027 they came from a data set for non-commercial use only (GlobalBuildingAtlas, CC BY-NC 4.0): do not take heights from old versions. Ground heights: Mapzen terrain tiles (SRTM, NASA and USGS). Red tile roofs were found in Copernicus Sentinel-2 pictures (contains modified Copernicus Sentinel data). House fronts are invented, except for a few modelled by hand after photos. Real places of worship appear only as scenery.
 
 ## How damage works
 
