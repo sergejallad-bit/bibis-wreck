@@ -11,6 +11,8 @@ export const DRIVERS = [
   { name: 'Toufic Ebn 3amme', trait: 'hunter', skill: .86, greed: .35, fear: .12, says: { hit: ['Rou2, ma ma3e daftar.', 'Zammoure m3attal, sorry!'], hurt: ['Hayde ajar!'], kill: ['Kenet 7amra?'] } },
   { name: 'Madame Colette', trait: 'grudge', skill: .95, greed: .3, fear: .35, says: { hit: ['Pardon, chéri.', '3ende maw3ed coiffeur!'], hurt: ['Dafiré!'], kill: ['Bonjour, ça va, bye.'] } },
   { name: 'Georges el Moteur', trait: 'planner', skill: .9, greed: .8, fear: .4, says: { hit: ['Khamse ampère waja3!', 'Khelis eshterakak.'], hurt: ['Ra7et el kahraba!'], kill: ['Taffayna el daw.'] } },
+  { name: 'Jeddo Mitri', trait: 'grudge', skill: .88, greed: .4, fear: .2, says: { hit: ['Ana bsou2 men abel ma tekhla2!', 'Ya 3ayb el shoum!'], hurt: ['Hayde sayyara aslan ma btenkeser.'], kill: ['Yalla, 3al bet.'] } },
+  { name: 'Karim el Influencer', trait: 'coward', skill: .93, greed: .6, fear: .5, says: { hit: ['Sawwartouwa?', 'Hayde 3al story!'], hurt: ['Ma tsawwrouni hek!'], kill: ['Ma tensa el like.'] } },
 ];
 
 export function makeBrain(i) { return { who: DRIVERS[i % DRIVERS.length], goal: null, target: null, path: null, pi: 0, think: 0, stuck: 0, back: 0, backSteer: 0, mode: 'hunt', loop: 0 }; }
@@ -97,7 +99,7 @@ function finish(m, c, inp, t) {
   if (c.charge >= 1 && !c.active && t && !c.repairing) {
     const d = hyp(t.b.x - c.b.x, t.b.z - c.b.z) + (Math.abs(t.b.g - c.b.g) > 3 ? 99 : 0), p = c.spec.power;
     const [fx, fz] = fwd(c.b), dx = t.b.x - c.b.x, dz = t.b.z - c.b.z, behind = m.cars.some(o => { if (o === c || o.dead || Math.abs(o.b.g - c.b.g) > 3) return false; const x = o.b.x - c.b.x, z = o.b.z - c.b.z, l = hyp(x, z); return l < 17 && (x * fx + z * fz) / l < -.6; }), close = -((t.b.vx - c.b.vx) * dx + (t.b.vz - c.b.vz) * dz) / (d || 1);
-    if ((p === 'horn' && d < 8) || (p === 'order' && d < 26) || (p === 'hook' && d < 13 && W.clear(c.b.x, c.b.z, t.b.x, t.b.z, .3, c.b.g, t.b.g)) || ((p === 'smoke' || p === 'melons' || p === 'checkpoint') && behind && speed(c.b) > 5) || ((p === 'shield' || p === 'assist') && d < 13 && close > 6)) if (m.R() < .08) inp.power = 1;
+    if ((p === 'horn' && d < 8) || (p === 'order' && d < 26) || (p === 'spin' && d < 8) || (p === 'nosee' && (d < 9 || d < 20 && (dx * fx + dz * fz) / d > .8)) || (p === 'hook' && d < 13 && W.clear(c.b.x, c.b.z, t.b.x, t.b.z, .3, c.b.g, t.b.g)) || ((p === 'smoke' || p === 'melons' || p === 'checkpoint') && behind && speed(c.b) > 5) || ((p === 'shield' || p === 'assist') && d < 13 && close > 6)) if (m.R() < .08) inp.power = 1;
     if (p === 'stop' && m.cars.some(o => { if (o === c || o.dead || Math.abs(o.b.g - c.b.g) > 3) return false; const x = o.b.x - c.b.x, z = o.b.z - c.b.z, l = hyp(x, z) || 1; return l < 9 && (x * fx + z * fz) / l < .45 && -((o.b.vx - c.b.vx * .2) * x + (o.b.vz - c.b.vz * .2) * z) / l > 8; }) && m.R() < .2) inp.power = 1;
   }
   return inp;
