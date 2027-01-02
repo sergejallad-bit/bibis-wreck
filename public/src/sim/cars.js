@@ -44,7 +44,7 @@ export const CARS = {
     cooldown: 18, duration: 5, bars: { Speed: 1, Armour: 5, Agility: 1, Punch: 4 },
   },
   hummer: {
-    name: 'Ntor Hon', mass: 2900, hl: 2.5, hw: 1.1, ht: 1.9, base: 3.3,
+    name: 'Mar7aba Watan', mass: 2900, hl: 2.5, hw: 1.1, ht: 1.9, base: 3.3,
     accel: 13.5, top: 26.5, brake: 20, grip: 13.5, steer: .46, armor: 1.48, nose: 1.15,
     power: 'checkpoint', powerName: 'Wa22ef 3endak!', powerText: 'Sets up a checkpoint behind you: four concrete barriers fall from the sky and close the road for 7 seconds. Whoever was following you can wait, or hit them.',
     cooldown: 18, duration: 1, bars: { Speed: 2, Armour: 5, Agility: 1, Punch: 4 },
