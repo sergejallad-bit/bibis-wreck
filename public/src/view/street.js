@@ -13,10 +13,10 @@ import { groundTextures, canvas, tex, soften } from './textures.js';
 
 export const KERB = { d: 1.65, h: .15 };
 /** Distance to the walls as the pavement sees it: where a low bridge or an open underpass takes over the ground there is no pavement. */
-const WALK = W.house.slice(); for (const d of W.decks) for (let i = 0; i < d.count; i++) { if (d.under ? d.C[i] < -.35 && !d.open[i] : d.C[i] > 2.5) continue; for (let o = -d.w - .3; o <= d.w + .3; o += CELL / 2) { const [x, z] = d.side(i, o), a = Math.floor((x - W.x0) / CELL), b = Math.floor((z - W.z0) / CELL); for (const [p, q] of [[a, b], [a + 1, b], [a, b + 1], [a + 1, b + 1]]) if (p >= 0 && q >= 0 && p < W.w && q < W.h) WALK[q * W.w + p] = 9 * FX; } }
+const WALK = W.house.slice(); for (const d of W.decks) for (let i = 0; i < d.count; i++) { if (d.under ? d.C[i] < -.35 && !d.open[i] : d.C[i] > 2.5) continue; for (let o = -d.w - 1.5; o <= d.w + 1.5; o += CELL / 2) { const [x, z] = d.side(i, o), a = Math.round((x - W.x0) / CELL), b = Math.round((z - W.z0) / CELL); if (a < 0 || b < 0 || a >= W.w || b >= W.h) continue; /* measured from the grid point itself, so that the kerb follows the bridge in a smooth line */ const lat = Math.abs((W.x0 + a * CELL - d.X[i]) * -d.U[i][1] + (W.z0 + b * CELL - d.Z[i]) * d.U[i][0]), k = b * W.w + a; WALK[k] = Math.max(WALK[k], Math.min(9, KERB.d + d.w + .45 - lat) * FX); } }
 const walk1 = (x, z) => WALK[clamp(Math.round((z - W.z0) / CELL), 0, W.h - 1) * W.w + clamp(Math.round((x - W.x0) / CELL), 0, W.w - 1)] / FX;
 /** How far the pavement lifts whatever stands or drives here. */
-export const kerb = (x, z) => (walk1(x, z) > 8.5 ? 0 : KERB.h * clamp((1.95 - W.wall(x, z)) / .5, 0, 1));
+export const kerb = (x, z) => KERB.h * clamp((1.95 - Math.max(W.wall(x, z), walk1(x, z))) / .5, 0, 1);
 /** The height that matters now: who stands on a bridge and who below it. Set it before asking for lift(). */
 export const stage = { y: 0 };
 /** Height of the road, pavement included, at a place. */
