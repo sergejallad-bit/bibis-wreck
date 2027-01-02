@@ -1,0 +1,8 @@
+// Nothing of the street and no sea may hang in an open underpass: node tests/shot.mjs tests/underpass.mjs
+export default async ({ page, shot }) => { const r = await page.evaluate(async () => {
+  const { WORLD: W } = await import('./src/sim/world.js'), T = await import('three'), U = W.decks.filter(d => d.under), out = { paving: 0, sea: 0, looked: 0, low: 0 }, p = new T.Vector3(), ray = new T.Raycaster(); let sea;
+  BW.scene().traverse(m => { if (m.name === 'sea') sea = m; if (m.name !== 'pavement') return; const a = m.geometry.attributes.position; m.updateMatrixWorld(); for (let i = 0; i < a.count; i++) { p.fromBufferAttribute(a, i).applyMatrix4(m.matrixWorld);
+    for (const d of U) { let k = 0, b = 1e9; for (let j = 0; j < d.count; j += 3) { const q = (d.X[j] - p.x) ** 2 + (d.Z[j] - p.z) ** 2; if (q < b) { b = q; k = j; } } if (b > 80 || !d.open[k] || !d.open[k - 3] || !d.open[k + 3] || d.C[k] > -1) continue; /* the edge of the tunnel roof is paved */ out.looked++; if (Math.abs((p.x - d.X[k]) * -d.U[k][1] + (p.z - d.Z[k]) * d.U[k][0]) < d.w - .3) out.paving++; } } });
+  sea.updateMatrixWorld(); for (const d of U) for (let i = 0; i < d.count; i += 2) for (const o of [-d.w, 0, d.w]) { const [x, z] = d.side(i, o); if (d.Y[i] > sea.matrixWorld.elements[13]) continue; out.low++; ray.set(new T.Vector3(x, 50, z), new T.Vector3(0, -1, 0)); if (ray.intersectObject(sea, false).length) out.sea++; }
+  ray.set(new T.Vector3(100, 50, -700), new T.Vector3(0, -1, 0)); out.still = ray.intersectObject(sea, false).length; return out; });
+  const ok = r.looked && r.low && r.still && !r.paving && !r.sea; console.log(ok ? 'ok  ' : 'FAIL', 'open underpasses are dry and empty, and the sea is still there', JSON.stringify(r)); if (!ok) process.exitCode = 1; };
