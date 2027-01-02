@@ -42,7 +42,7 @@
 <main id="menu">
   <h1>Beirut Wreck</h1>
   <section id="cars" role="radiogroup" aria-label="Choose your car"></section>
-  <nav><button id="how" aria-label="How it works">?</button><button id="gear" aria-label="Controls and graphics"><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.600"/><circle cx="8" cy="17" r="2.600"/></svg></button></nav>
+  <nav><button id="install" aria-label="Install the game" hidden><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10.500l5 5 5-5M5 20h14"/></svg></button><button id="how" aria-label="How it works">?</button><button id="gear" aria-label="Controls and graphics"><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.600"/><circle cx="8" cy="17" r="2.600"/></svg></button></nav>
   <div class="go"><button id="about" aria-label="Watch the superpower"></button><button id="friends" hidden>Play online</button><button id="start" disabled>Loading…</button></div>
   <section id="room" hidden aria-label="Play online"><h2 id="roomtitle"></h2><p id="roomnote" role="status"></p>
     <div id="ask"><p id="asktext"></p><label for="nick">Your name</label><input id="nick" maxlength="16" autocomplete="nickname" spellcheck="false">
@@ -69,6 +69,7 @@
   <label>Sky <select id="sky"><option value="">New every game</option><option value="sunrise">Sunrise</option><option value="day">Day</option><option value="cloudy">Cloudy</option><option value="sunset">Sunset</option><option value="night">Night</option><option value="rain">Rain</option><option value="rainynight">Rainy night</option></select></label>
   <label>Graphics <select id="quality"><option value="-1">Fastest</option><option value="0">Light</option><option value="1" selected>Balanced</option><option value="2">Rich</option></select></label>
   <div class="row"><button id="setok">Done</button></div><small class="credit">Street plan and building outlines © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> and Microsoft, under the <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">Open Database License</a>, via Overture Maps. Ground heights: Mapzen, SRTM (NASA, USGS). Contains modified Copernicus Sentinel data 2026. Most building heights, house fronts, shops and drivers are invented.</small></div></div>
+<div id="add" class="sheet" hidden><div><h2>Install the game</h2><ol id="addsteps"></ol><div class="row"><button id="addok">Got it</button></div></div></div>
 <div id="pause" class="sheet" hidden><div><h2 id="ptitle">Fenjen 2ahwe</h2><p id="ptext">The neighbours are discussing your driving.</p><div class="row"><button id="resume">Back to it</button><button id="quit" class="alt">Change car</button></div></div></div>
 <div id="end" class="sheet" hidden><div><h2 id="etitle"></h2><p id="etext"></p><table id="board"></table><div class="row"><button id="again">Again</button><button id="watch" class="alt">Watch the rest</button><button id="other" class="alt">Change car</button></div></div></div>
 <div id="fail" class="sheet" hidden><div><h2>No 3D here</h2><p id="failtext"></p></div></div>
