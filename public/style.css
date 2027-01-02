@@ -71,7 +71,7 @@ button:active:not(:disabled){transform:translateY(2px)}:focus-visible{outline:3p
 .touch #menu #start{padding:10px 32px;font-size:28px}
 /* ---------- phones: two thumbs, held sideways ---------- */
 :root{--vw:1vw;--vh:1vh;--sl:max(14px,env(safe-area-inset-left));--sr:max(14px,env(safe-area-inset-right))}
-#pads,.thumbs{display:none}
+#pads,.thumbs,.steering{display:none}.touch .steering{display:block}#pause .steering{margin-top:12px;font-weight:600}#pause select{margin-inline-start:8px;color:var(--cream)}
 .touch,.touch body{overscroll-behavior:none;-webkit-touch-callout:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 .touch.turned body{position:fixed;left:0;top:0;width:calc(100*var(--vw));height:calc(100*var(--vh));transform-origin:0 0;transform:translateX(calc(100*var(--vh))) rotate(90deg)}
 .touch.turned{--sl:max(14px,env(safe-area-inset-top));--sr:max(14px,env(safe-area-inset-bottom))}
@@ -86,6 +86,9 @@ button:active:not(:disabled){transform:translateY(2px)}:focus-visible{outline:3p
 #wheel{position:absolute;left:calc(var(--sl) + 96px);top:auto;bottom:-6px;width:172px;height:64px;margin:-32px 0 0 -86px;border:2px solid #fff6;border-radius:32px;background:#211a1480}
 .touch #wheel:not(.held){bottom:34px}.touch #wheel::before,.touch #wheel::after{content:"◀";position:absolute;top:50%;left:12px;transform:translateY(-50%);font-size:15px;opacity:.7}.touch #wheel::after{content:"▶";left:auto;right:12px}
 #wheel i{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px;border-radius:50%;background:#fff4dccc;box-shadow:0 2px 8px #0008}#wheel.held i{background:var(--sun)}
+/* the one-finger circle: no pedals, so Drift gets the good place */
+.stick.touch #wheel{width:148px;height:148px;margin:-74px 0 0 -74px;border-radius:50%}.stick.touch #wheel:not(.held){bottom:14px}.stick.touch #wheel::before,.stick.touch #wheel::after{content:"▲";left:50%;top:6px;right:auto;transform:translateX(-50%)}.stick.touch #wheel::after{content:"▼";top:auto;bottom:6px}.stick #wheel i{width:60px;height:60px;margin:-30px}.stick.touch #pads #wheel.held{background:#211a1480;color:var(--cream);border-color:var(--cream)}.stick #wheel.back i{background:#ff7a5c}
+.stick.touch :is([data-pedal=gas],[data-pedal=brake]){display:none}.stick.touch [data-pedal=drift]{right:calc(var(--sr) + 4px);bottom:18px;width:92px;height:92px;font-size:24px!important}
 .touch #purse{top:10px;left:var(--sl);gap:8px}.touch #purse b{font-size:28px}.touch #volt{width:26px;height:34px}.touch #purse span{font-size:0}.touch #purse small{font-size:11px;line-height:1.35}
 .touch #rivals{top:10px;right:calc(var(--sr) + 104px);gap:4px}.touch #rivals div{width:clamp(32px,calc((100*var(--vw) - 372px)/var(--n,10)),84px);padding:3px 5px 4px;font-size:10px;border-radius:5px}
 .touch #map{top:8px;bottom:auto;right:var(--sr);width:96px;height:96px;box-shadow:0 0 0 3px #211a14c4}

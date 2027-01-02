@@ -23,7 +23,7 @@ Then open the address it prints. Or `python3 -m http.server -d public`.
 | R | unstick the car |
 | C, Q, M, P, H | camera, look back, sound, pause, horn |
 
-Gamepads work too. On a phone, the left thumb steers and the right thumb drives (`view/touch.js`, `view/device.js`). Test it with `PHONE=1 node tests/shot.mjs tests/phone.mjs`.
+Gamepads work too. On a phone, the left thumb steers and the right thumb drives, or the left thumb does both in a circle; the player chooses in the settings or the pause (`view/touch.js`, `view/device.js`). Test it with `PHONE=1 node tests/shot.mjs tests/phone.mjs`.
 
 ## Where things are
 
