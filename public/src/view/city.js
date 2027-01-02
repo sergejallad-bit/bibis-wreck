@@ -135,7 +135,7 @@ function nature(inst, { bushes, trees, palms, pots, vines }, R) {
   const pg = new THREE.CylinderGeometry(.17, .12, .28, 8); pg.translate(0, .14, 0); inst(pg, new THREE.MeshStandardMaterial({ color: '#a4603f', roughness: .9 }), pots, (d, p) => { d.scale.setScalar(p[3]); d.rotation.y = 0; }, false); part(pots, 2).forEach((L, k) => inst(potPlant(80 + k), M, L, (d, p) => { d.scale.setScalar(p[3]); d.rotation.y = R() * 6; }, false));
   const [T, L] = palmGeo(), rs = palms.map(() => .85 + R() * .5); inst(T, new THREE.MeshStandardMaterial({ color: '#8a7355', roughness: 1 }), palms, (d, p, i) => { d.rotation.y = i; d.scale.setScalar(rs[i]); }); inst(L, frondMat(), palms, (d, p, i) => { d.rotation.y = i; d.scale.setScalar(rs[i]); });
 }
-/** The rest of the city as it stands: real outlines and measured heights, up the hill, behind the river and west towards downtown. */
+/** The rest of the city as it stands: real outlines, mapped or typical heights, up the hill, behind the river and west towards downtown. */
 function around(S, scene) {
   const R = rng(515), C = ['#d9d4c8', '#c9c2b2', '#d3c7ae', '#b9b2a4', '#cdbfa6', '#c2a98c', '#cfa99a', '#b9c0b4', '#e2ddd2', '#c9b47e'].map(h => mul(lin(h), .9)), T = [lin('#a85a38'), lin('#8f5038')];
   for (const t of FAR.split('|')) { const [a, c] = t.split(';'), [h, red] = a.split(',').map(Number), n = c.split(',').map(Number), Q = []; for (let i = 0; i < n.length; i += 2) Q.push([n[i], n[i + 1]]); const cx = Q.reduce((s, p) => s + p[0], 0) / Q.length, cz = Q.reduce((s, p) => s + p[1], 0) / Q.length; if (Q.length < 3 || isPort(cx, cz) || cz > 1000 || (h < 9 && cz > 420) || hyp(cx - MOSQUE[0], cz - MOSQUE[1]) < 42 || (cx < -1005 && cx > -1260 && Math.abs(cz - 168) < 24 && h > 5)) continue;
