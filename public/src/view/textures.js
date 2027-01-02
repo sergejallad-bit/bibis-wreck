@@ -1,9 +1,11 @@
 // Every texture in the game is painted here at load time. Nothing is downloaded and nothing is a photo.
 import * as THREE from 'three';
 import { rng } from '../sim/util.js';
+import { lean } from './lean.js';
 
 export function canvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d', { willReadFrequently: true })]; }
 export function tex(c, srgb = true, repeat = true, aniso = 8) {
+  if (lean.built && (srgb || repeat) && Math.max(c.width, c.height) >= 1024) { const h = document.createElement('canvas'); h.width = c.width >> 1; h.height = c.height >> 1; const g = h.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(c, 0, 0, h.width, h.height); c = h; aniso = 2; } // a quarter of the memory
   const t = new THREE.CanvasTexture(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace; if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = aniso; return t;
 }
 /** Cut-out pictures and things close to the camera, without jagged edges: how much of a pixel is covered goes to the graphics card.
