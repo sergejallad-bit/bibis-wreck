@@ -2,11 +2,12 @@
 import * as THREE from 'three';
 import { Kit } from './build.js';
 import { canvas, tex } from './textures.js';
+import { rubberDuck } from './garage.js';
 import { lift } from './street.js'; // all heights given to these effects count from the road
 
-const COL = { gold: [1.5, .9, .2], blue: [.25, .85, 1.7], red: [1.8, .3, .16], white: [1.2, 1.1, .9], green: [.4, 1.5, .5], black: [.5, .42, .4] };
-export const TINT = { horn: '#ffe9a8', shield: '#ffc632', assist: '#35b4ff', smoke: '#120f0e', stop: '#ff5a3c', checkpoint: '#ffb04a', hook: '#ffd23c', melons: '#ff4a4a', order: '#3fd39a' };
-const WORDS = { horn: ['TOOOOT!', '#ffc632', '#8f1d12'], shield: ['BTA3RIF MIN BAYE?', '#ffc632', '#5a2c02'], assist: ['BEEP BEEP!', '#45c4ff', '#0b2f52'], smoke: ['K7 K7 K7!', '#4a4340', '#f3e9d8'], stop: ['NAZZELNE HON!', '#ff6a4d', '#fff4dc'], checkpoint: ['WA22EF 3ENDAK!', '#e8a33a', '#3a1d08'], hook: ['MSAKTAK!', '#ffd23c', '#3a2604'], melons: ['3AL SEKKIN YA BATTIKH!', '#3f9a4a', '#fff4dc'], order: ['SA7TEIN!', '#0f8a66', '#fff4dc'],
+const COL = { gold: [1.5, .9, .2], blue: [.25, .85, 1.7], red: [1.8, .3, .16], white: [1.2, 1.1, .9], green: [.4, 1.5, .5], black: [.5, .42, .4], pink: [1.7, .5, 1] };
+export const TINT = { horn: '#ffe9a8', shield: '#ffc632', assist: '#35b4ff', smoke: '#120f0e', stop: '#ff5a3c', checkpoint: '#ffb04a', hook: '#ffd23c', melons: '#ff4a4a', order: '#3fd39a', nosee: '#ff8fc0', spin: '#e8e4da' };
+const WORDS = { horn: ['TOOOOT!', '#ffc632', '#8f1d12'], shield: ['BTA3RIF MIN BAYE?', '#ffc632', '#5a2c02'], assist: ['BEEP BEEP!', '#45c4ff', '#0b2f52'], smoke: ['K7 K7 K7!', '#4a4340', '#f3e9d8'], stop: ['NAZZELNE HON!', '#ff6a4d', '#fff4dc'], checkpoint: ['WA22EF 3ENDAK!', '#e8a33a', '#3a1d08'], hook: ['MSAKTAK!', '#ffd23c', '#3a2604'], melons: ['3AL SEKKIN YA BATTIKH!', '#3f9a4a', '#fff4dc'], order: ['SA7TEIN!', '#0f8a66', '#fff4dc'], nosee: ['MA SHEFTAK!', '#ff8fc0', '#4a1030'], spin: ['TASHFIT!', '#f2bd1d', '#1b1d21'], sorry: ['SORRY!', '#ff8fc0', '#4a1030'],
   boing: ['BOING!', '#ffc632', '#8f1d12'], splat: ['SPLAT!', '#e8343a', '#fff4dc'], bye: ['YALLA BYE!', '#ffd23c', '#8f1d12'], smash: ['BAM!', '#45c4ff', '#0b2f52'] };
 
 const glow = (c, side = THREE.FrontSide) => new THREE.ShaderMaterial({ side, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { c: { value: new THREE.Color(...c) }, t: { value: 0 }, a: { value: 1 } },
@@ -29,6 +30,12 @@ function fingers() { // the hand that says: wait
   for (let i = 0; i < 5; i++) { const a = i * 1.257 + .3, c = Math.cos(a), s = Math.sin(a), g = new THREE.CapsuleGeometry(.155, .8, 4, 12); g.rotateZ(c * .36); g.rotateX(-s * .36); k.put(g, 'trim', S, { at: [c * .27, 1.72, s * .27] }); } return k.finish().body.trim;
 }
 
+function notLooking() { // both hands over the eyes: officially, nothing happened
+  const S = '#d9a57e', k = new Kit(), b = (r, c, at, scale) => k.ball(r, 'trim', c, at, { scale }); b(.75, S, [0, 1.1, 0], [.92, 1.12, .9]); b(.8, '#24406e', [-.08, 1.5, 0], [.95, .72, .95]); k.box(.7, .07, .8, 'trim', '#1b3050', [-.85, 1.48, 0]); b(.16, S, [.72, .98, 0], [1.1, .9, 1]); k.box(.06, .07, .42, 'trim', '#8a2f2a', [.62, .62, 0]);
+  for (const s of [-1, 1]) { b(.2, S, [0, 1.1, s * .7], [.7, 1.2, .5]); b(.25, S, [.72, 1.2, s * .38], [.55, .9, 1]); for (let i = 0; i < 4; i++) k.put(new THREE.CapsuleGeometry(.07, .3, 3, 8), 'trim', S, { at: [.76 - i * .01, 1.38 - i * .125, s * .2], rot: [Math.PI / 2, 0, 0] }); k.cyl(.14, .19, .9, 'trim', S, [.5, .72, s * .74], { rot: [s * .45, 0, -.35] }); k.cyl(.24, .27, .4, 'trim', '#b8433a', [.3, .28, s * .96], { rot: [s * .45, 0, -.35] }); } k.cyl(.3, .36, .4, 'trim', S, [0, .25, 0]); k.cyl(.7, .8, .3, 'trim', '#b8433a', [0, .02, 0]); return k.finish().body.trim;
+}
+function duck() { const k = new Kit(); rubberDuck(k, [0, .75, 0], .9); return k.finish().body.trim; }
+
 export class Spectacle {
   constructor(scene, light) {
     this.scene = scene; this.light = light; this.time = 0; const pool = (n, f) => Array.from({ length: n }, () => { const m = f(); m.visible = false; m.frustumCulled = false; m.renderOrder = 6; scene.add(m); return { m, t: 9, d: 1 }; });
@@ -36,7 +43,7 @@ export class Spectacle {
     this.domes = pool(6, () => new THREE.Mesh(half, glow(COL.gold, THREE.DoubleSide))); this.rings = pool(8, () => new THREE.Mesh(ring, glow(COL.gold))); this.ghosts = pool(8, () => new THREE.Mesh(ball, glow(COL.blue)));
     this.beams = pool(4, () => { const g = new THREE.CylinderGeometry(1, 1, 1, 24, 1, true); g.translate(0, .5, 0); return new THREE.Mesh(g, glow(COL.gold, THREE.DoubleSide)); });
     this.tex = {}; for (const k in WORDS) this.tex[k] = word(WORDS[k]); this.words = pool(6, () => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.tex.horn, transparent: true, depthWrite: false, depthTest: false })); s.renderOrder = 9; return s; });
-    const g = { shield: [father(), COL.gold], stop: [fingers(), COL.red] }; this.holo = pool(3, () => new THREE.Mesh(g.shield[0], ghostly())); this.shape = g;
+    const g = { shield: [father(), COL.gold], stop: [fingers(), COL.red], nosee: [notLooking(), COL.pink], spin: [duck(), COL.gold] }; this.holo = pool(3, () => new THREE.Mesh(g.shield[0], ghostly())); this.shape = g;
     const link = new THREE.TorusGeometry(.17, .05, 6, 12); link.scale(1.35, 1, 1); this.chain = new THREE.InstancedMesh(link, new THREE.MeshStandardMaterial({ color: '#e9b23a', metalness: .8, roughness: .3, emissive: '#a04a00', emissiveIntensity: .8 }), 90); this.chain.count = 0; this.chain.frustumCulled = false; this.chain.castShadow = !light; scene.add(this.chain); this.O = new THREE.Object3D();
   }
   take(list) { let b = list[0]; for (const p of list) if (p.t / p.d > b.t / b.d) b = p; b.t = 0; b.at = null; b.m.visible = true; return b; }
@@ -59,6 +66,6 @@ export class Spectacle {
     run(this.beams, (p, k, m) => { const w = p.R * (1 - k * .8); m.scale.set(w, p.h * out(Math.min(1, k * 3)), w); m.material.uniforms.a.value = (1 - k) * 1.1; });
     run(this.ghosts, (p, k, m) => { const s = 1 + k * .15; m.scale.set(p.s[0] * s, p.s[1] * s, p.s[2] * s); m.material.uniforms.a.value = (1 - k) * .9; });
     run(this.words, (p, k, m) => { const a = Math.min(1, p.t / .16), s = p.R * (a < 1 ? a * 1.35 : 1 + .35 * Math.exp(-(p.t - .16) * 16)) * Math.max(.3, Math.min(1, cam.position.distanceTo(m.position) / 16)); m.scale.set(s, s / 2, 1); m.position.y = p.y + k * .7; m.material.opacity = k < .7 ? 1 : (1 - k) / .3; });
-    run(this.holo, (p, k, m) => { const q = p.at(); if (!q) { m.visible = false; return; } const a = Math.min(1, p.t / .22), s = p.R * out(a) * (1 + .12 * Math.exp(-p.t * 9) * Math.sin(p.t * 40)); m.position.set(q.x, q.y + (p.k === 'stop' ? Math.abs(Math.sin(p.t * 6.5)) * .7 : Math.sin(p.t * 3) * .1), q.z); m.scale.setScalar(s); m.rotation.y = Math.atan2(-(cam.position.z - q.z), cam.position.x - q.x); m.material.uniforms.a.value = k > .72 ? (1 - k) / .28 : 1; });
+    run(this.holo, (p, k, m) => { const q = p.at(); if (!q) { m.visible = false; return; } const a = Math.min(1, p.t / .22), s = p.R * out(a) * (1 + .12 * Math.exp(-p.t * 9) * Math.sin(p.t * 40)); m.position.set(q.x, q.y + (p.k === 'stop' ? Math.abs(Math.sin(p.t * 6.5)) * .7 : Math.sin(p.t * 3) * .1), q.z); m.scale.setScalar(s); m.rotation.y = p.k === 'spin' ? -p.t * 9 : Math.atan2(-(cam.position.z - q.z), cam.position.x - q.x); m.material.uniforms.a.value = k > .72 ? (1 - k) / .28 : 1; });
   }
 }
