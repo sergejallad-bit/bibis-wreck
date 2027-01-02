@@ -2,29 +2,30 @@
 // server (server/index.js), which says so in the page itself.
 import { connect } from '../net/link.js';
 import { CARS } from '../sim/cars.js';
+import { VERSION, renew, setupInstall } from './install.js';
 
 const $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 export const ONLINE = !!document.querySelector('meta[name=bibis-online]');
-const WHY = { closed: 'This room is closed. Choose an open one or make your own.', full: 'This room is full: ten is the limit.', busy: 'All rooms are taken right now. Try again in a few minutes.', kicked: 'The host removed you from this room.', lost: 'The connection is gone. Check your internet and join again.', elsewhere: 'You opened this room in another window.', broken: 'Something broke in this room, sorry. Make a new one.' };
+const WHY = { closed: 'This room is closed. Choose an open one or make your own.', full: 'This room is full: ten is the limit.', busy: 'All rooms are taken right now. Try again in a few minutes.', kicked: 'The host removed you from this room.', old: 'There is a newer version of the game. Close it and open it again.', lost: 'The connection is gone. Check your internet and join again.', elsewhere: 'You opened this room in another window.', broken: 'Something broke in this room, sorry. Make a new one.' };
 const tab = { get(k) { try { return sessionStorage.getItem('bw-' + k) || ''; } catch { return ''; } }, set(k, v) { try { sessionStorage.setItem('bw-' + k, v); } catch { /* private window */ } } };
 
 /** api: {store, pick(), sky(), start(q), line(), audio(), wide()}. */
 export function setupLobby(api) {
   const code0 = new URLSearchParams(location.search).get('r') || '', P = { link: null, open: false, room: null }; let code = code0, note = '', title = '', busy = false, tabNow = 'rooms', open = api.store.get('open', '0') === '1', list = null, listed = false, sure = 0, drawn = '', who = api.store.get('who', '');
   if (!who) api.store.set('who', who = [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(16).padStart(2, '0')).join(''));
-  if (!ONLINE) return P; $('friends').hidden = false; $('nick').value = api.store.get('nick', ''); const url = () => location.origin + location.pathname + '?r=' + code;
+  let old = false; if (!ONLINE) return P; setupInstall(() => api.idle() && !P.room && !busy && document.activeElement?.tagName !== 'INPUT'); $('friends').hidden = false; $('nick').value = api.store.get('nick', ''); const url = () => location.origin + location.pathname + '?r=' + code;
   const address = c => { try { history.replaceState(null, '', c ? '?r=' + c : location.pathname); } catch { /* a page inside another page */ } };
   const link = () => (P.link ??= connect(location.origin.replace(/^http/, 'ws') + '/play', {
     in(q) { busy = listed = false; note = ''; code = q.code; tab.set('room-' + code, q.token); address(code); }, room(q) { P.room = q; draw(); }, start: q => api.start(q), state() { api.line(); draw(); },
-    look(q) { title = q.name; draw(); }, rooms(q) { list = q.list; rows(); }, bye(q) { out(q.why); }, error(q) { out(q.why); }, done() { draw(); } }));
+    look(q) { title = q.name; draw(); }, rooms(q) { list = q.list; rows(); }, bye(q) { out(q.why); }, error(q) { if (q.why === 'old') { const c = code; old = true; renew(() => address(c)).then(y => { if (!y) out('old'); }); return; } out(q.why); }, done() { draw(); } }));
   function out(why) { busy = false; note = WHY[why] || WHY.lost; P.room = null; if (why === 'closed' || why === 'kicked' || listed) { code = ''; address(''); } listed = false; P.show(true); api.gone(); }
   P.show = on => { P.open = on; $('room').hidden = !on; $('menu').classList.toggle('inroom', on); $('start').hidden = $('friends').hidden = on; draw(); ask(); };
   /** The list of open rooms stays fresh while somebody looks at it. */
-  function ask() { if (!P.open || P.room || code || busy || tabNow !== 'rooms' || document.hidden) return; const L = link(); if (L.state === 'on') L.say({ k: 'rooms' }); else if (L.state === 'off') L.enter({ k: 'rooms' }); }
+  function ask() { if (!P.open || old || P.room || code || busy || tabNow !== 'rooms' || document.hidden) return; const L = link(); if (L.state === 'on') L.say({ k: 'rooms' }); else if (L.state === 'off') L.enter({ k: 'rooms', v: VERSION }); }
   setInterval(ask, 3000);
   P.car = id => { if (P.room) P.link.say({ k: 'car', car: id }); };
   P.leave = () => { P.link?.leave(); P.link = P.room = null; code = ''; title = ''; note = ''; list = null; address(''); P.show(false); };
-  function enter(c = code) { const name = $('nick').value.trim(); if (busy) return; if (!name) { note = 'The others need to know who wrecked them: type a name.'; draw(); $('nick').focus(); return; } api.store.set('nick', name); api.audio(); listed = !!c && !code; code = c; busy = true; note = ''; draw(); link().enter({ k: 'join', code, name, who, room: $('rname').value, open, car: api.pick(), sky: api.sky(), token: code ? tab.get('room-' + code) : '' }); }
+  function enter(c = code) { const name = $('nick').value.trim(); if (busy) return; if (!name) { note = 'The others need to know who wrecked them: type a name.'; draw(); $('nick').focus(); return; } api.store.set('nick', name); api.audio(); listed = !!c && !code; code = c; busy = true; note = ''; draw(); link().enter({ k: 'join', v: VERSION, code, name, who, room: $('rname').value, open, car: api.pick(), sky: api.sky(), token: code ? tab.get('room-' + code) : '' }); }
   function rows() {
     const find = $('search').value.trim().toLowerCase(), L = (list || []).filter(r => r.name.toLowerCase().includes(find)).sort((a, b) => (a.people >= a.most) - (b.people >= b.most) || a.play - b.play || b.people - a.people);
     const html = L.map(r => `<li><span><b>${esc(r.name)}</b><small>${r.people} of ${r.most} people, ${r.play ? 'round running' : 'waiting to start'}</small></span><button data-code="${esc(r.code)}" aria-label="Join ${esc(r.name)}"${r.people >= r.most || busy ? ' disabled' : ''}>${r.people >= r.most ? 'Full' : 'Join'}</button></li>`).join('');
@@ -47,6 +48,6 @@ export function setupLobby(api) {
   $('nick').onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter' && !$('enter').hidden) enter(); }; $('leave').onclick = $('noroom').onclick = P.leave; $('go').onclick = () => { api.audio(); api.wide(); const k = $('go').dataset.do, R = P.room; P.link?.say(k === 'ready' ? { k, on: !R?.players.find(p => p.id === R.you)?.ready } : { k }); }; $('places').onchange = e => P.link?.say({ k: 'field', n: +e.target.value });
   const flash = (b, t) => { const was = b.dataset.t ??= b.textContent; b.textContent = t; setTimeout(() => { b.textContent = was; }, 1600); }; $('copy').onclick = async () => { const i = $('link'); try { await navigator.clipboard.writeText(i.value); } catch { i.focus(); i.select(); document.execCommand?.('copy'); } flash($('copy'), 'Copied'); };
   $('send').onclick = () => window.open('https://wa.me/?text=' + encodeURIComponent('Yalla, come and wreck my car in Gemmayzeh: ' + url()), '_blank', 'noopener');
-  if (code) { P.show(true); link().enter({ k: 'look', code }); } return P;
+  if (code) { P.show(true); link().enter({ k: 'look', code, v: VERSION }); } return P;
 }
 export const carName = id => CARS[id]?.name || id;

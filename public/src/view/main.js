@@ -27,6 +27,7 @@ import { Sky, MOODS, nextMood, paintPools } from './sky.js';
 import * as snd from './audio.js';
 import { createMirror } from '../net/mirror.js';
 import { setupLobby } from './lobby.js';
+import { APP } from './install.js';
 
 const $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const store = { get(k, d) { try { return localStorage.getItem('bw-' + k) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('bw-' + k, v); } catch { /* private window */ } } };
@@ -51,7 +52,7 @@ async function boot() {
   setting = +store.get('q2', guess(renderer.getContext())); lean.built = setting < 0; useLevel(setting);
   scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(62, 1, .3, 9500);
   sky = new Sky(scene, renderer, { tint: Grade.uniforms.tint }); sun = sky.sun;
-  await new Promise(r => setTimeout(r, 20)); info = buildCity(scene, quality); paintPools(); for (const q of info.glows) sky.glow(...q); for (const q of info.signs) sky.sign(...q); fx = new Fx(scene, quality); show = new Spectacle(scene, !quality); setup(); buildMenu(); lobby = setupLobby({ store, pick: () => pick, sky: () => store.get('sky', ''), start: startOnline, line, gone: () => { if (online) { toMenu(); } }, audio: () => snd.startAudio(), wide }); newMatch(true); drawMap();
+  await new Promise(r => setTimeout(r, 20)); info = buildCity(scene, quality); paintPools(); for (const q of info.glows) sky.glow(...q); for (const q of info.signs) sky.sign(...q); fx = new Fx(scene, quality); show = new Spectacle(scene, !quality); setup(); buildMenu(); lobby = setupLobby({ store, pick: () => pick, sky: () => store.get('sky', ''), start: startOnline, line, gone: () => { if (online) { toMenu(); } }, audio: () => snd.startAudio(), wide, idle: () => mode === 'menu' && ['brief', 'setup', 'add'].every(s => $(s).hidden) }); newMatch(true); drawMap();
   resize(); menuCam(0); camera.updateMatrixWorld(); warm(); $('start').disabled = false; $('start').textContent = 'Drive'; addEventListener('resize', () => { stale = true; }); requestAnimationFrame(frame);
 }
 
@@ -144,7 +145,7 @@ const groundOf = b => { const y = (b.g || 0) + .6; return (x, z) => lift(x, z, y
 const snap = b => ({ x: b.x, z: b.z, h: b.h, y: b.y, g: b.g, roll: b.roll, pitch: b.pitch });
 
 // ---------- controls ----------
-addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; if (mode === 'menu') { for (const s of ['brief', 'setup']) if (!$(s).hidden) { if (e.code === 'Escape') $(s).hidden = true; return; } if (e.code === 'Enter' && !$('start').disabled && !lobby.open && e.target.tagName !== 'BUTTON' && e.target.tagName !== 'SELECT') $('start').click(); if (/^Arrow/.test(e.code) && e.target.tagName !== 'SELECT') { e.preventDefault(); const i = CAR_IDS.indexOf(pick) + (/Right|Down/.test(e.code) ? 1 : -1); choose(CAR_IDS[(i + CAR_IDS.length) % CAR_IDS.length]); } return; }
+addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; if (mode === 'menu') { for (const s of ['brief', 'setup', 'add']) if (!$(s).hidden) { if (e.code === 'Escape') $(s).hidden = true; return; } if (e.code === 'Enter' && !$('start').disabled && !lobby.open && e.target.tagName !== 'BUTTON' && e.target.tagName !== 'SELECT') $('start').click(); if (/^Arrow/.test(e.code) && e.target.tagName !== 'SELECT') { e.preventDefault(); const i = CAR_IDS.indexOf(pick) + (/Right|Down/.test(e.code) ? 1 : -1); choose(CAR_IDS[(i + CAR_IDS.length) % CAR_IDS.length]); } return; }
   if (mode === 'demo') { if (e.code === 'Escape') toMenu(); return; } if (/^(Arrow|Space)/.test(e.code)) e.preventDefault(); if (e.repeat) return; if (mode === 'watch' && $('end').hidden && $('pause').hidden) { const d = /^(ArrowRight|KeyD|Space)$/.test(e.code) ? 1 : /^(ArrowLeft|KeyA)$/.test(e.code) ? -1 : 0; if (d) { hop(d); return; } } keys.add(e.code); if (e.code === 'KeyP' || e.code === 'Escape') pause(online ? $('pause').hidden : mode !== 'pause'); if (e.code === 'KeyM') call(snd.toggleMute() ? 'Sound off' : 'Sound on', '', .8); if (e.code === 'KeyC') camMode = (camMode + 1) % 3; if (e.code === 'KeyH') snd.horn(1); });
 addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => { keys.clear(); letGo?.(); if (!manual && !online) pause(true); }); document.addEventListener('visibilitychange', () => { if (online) { if (document.hidden) asleep = performance.now(); else { keys.clear(); lobby.link.wake(); if (performance.now() - asleep > 2500) lobby.link.say({ k: 'sync' }); } return; } if (document.hidden && !manual) pause(true); }); let asleep = 0;
 if (TOUCH) {
@@ -156,7 +157,7 @@ if (TOUCH) {
   letGo = setupTouch($('hud'), { pause: () => pause(true), camera: () => (camMode = (camMode + 1) % 3) });
 }
 /** Full screen and sideways, where the phone allows it. If not, the page turns itself. */
-function wide() { if (!TOUCH || document.fullscreenElement) return; try { document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })?.then(() => screen.orientation?.lock?.('landscape')).catch(() => {}); } catch { /* not allowed here */ } }
+function wide() { if (!TOUCH || APP || document.fullscreenElement) return; try { document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })?.then(() => screen.orientation?.lock?.('landscape')).catch(() => {}); } catch { /* not allowed here */ } }
 function readInput() {
   const k = (...a) => a.some(c => keys.has(c)), i = { throttle: (k('KeyW', 'ArrowUp') ? 1 : 0) - (k('KeyS', 'ArrowDown') ? 1 : 0), steer: (k('KeyD', 'ArrowRight') ? 1 : 0) - (k('KeyA', 'ArrowLeft') ? 1 : 0), hand: k('Space') ? 1 : 0, power: k('ShiftLeft', 'ShiftRight', 'KeyF') ? 1 : 0, boost: k('KeyE') ? 1 : 0, hack: k('KeyG') ? 1 : 0, reset: k('KeyR') ? 1 : 0 };
   const g = navigator.getGamepads && [...navigator.getGamepads()].find(Boolean); if (g) { const B = n => (g.buttons[n] ? g.buttons[n].value : 0), x = g.axes[0] || 0; if (Math.abs(x) > .12) i.steer = Math.sign(x) * Math.pow((Math.abs(x) - .12) / .88, 1.5); const t = B(7) - B(6); if (Math.abs(t) > .05) i.throttle = t; if (B(0) || B(5)) i.hand = 1; if (B(2) || B(1)) i.power = 1; if (B(3)) i.boost = 1; if (B(8)) i.reset = 1; if (B(12)) i.hack = 1; } if (TOUCH) { const t = thumbs; if (t.steer) i.steer = t.steer; if (t.gas || t.brake) i.throttle = t.brake ? -1 : 1; for (const [a, b] of [['hand', 'drift'], ['power', 'power'], ['boost', 'boost'], ['reset', 'reset'], ['hack', 'hack']]) if (t[b] || taps.delete(b)) i[a] = 1; if (t.keep && !t.brake) i.throttle = 1; if (t.drift) i.steer = Math.sign(i.steer) * Math.sqrt(Math.abs(i.steer)); /* a slide starts as sharply as with a key */ } return i;

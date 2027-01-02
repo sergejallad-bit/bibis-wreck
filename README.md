@@ -43,6 +43,14 @@ Gamepads work too. On a phone, the left thumb steers and the right thumb drives 
 - A room is private (only with the link) or public (in the list everybody sees, the host is whoever came first, and the next in line takes over when they leave; only the host starts the round, the others say when they are ready). `server/words.js` keeps the plainest insults out of public names; the host can remove people.
 - Tests: `node tests/rooms.mjs` (joining, leaving, coming back and the list, 10 s), `node tests/round.mjs` (a whole round, every screen must agree, 20 s), `node tests/online.mjs 10 40 60 25 250` (ten friends; seconds, delay, jitter and stalls in ms), `node tests/friends.mjs` (two real pages, one on a phone, about 100 s).
 
+### The game as an app
+
+Pages from the online server can be installed (Android, iPhone, computers) and start without internet. `public/app.webmanifest` describes the app, `view/install.js` has the button and the steps for Safari, and `node tests/shot.mjs tests/icon.mjs` draws the icons.
+
+- `public/sw.js` keeps the files on the device. Every start asks the server for `/files.json` (a fingerprint of every file, made when the server starts) and loads only what changed, so nobody stays on an old version. There is no version number to raise. Files in `public/` are found by themselves.
+- A page that was left open loads the new version when it is looked at again in the menu. The server refuses an old page (`why: 'old'`), which then loads itself again.
+- Never rename `sw.js`: installed games look for it there. Test: `node tests/app.mjs` (a minute).
+
 ### Putting it online
 
 1. At [Hetzner Cloud](https://console.hetzner.cloud) make a server: a place in Germany, Ubuntu 26.04, the smallest shared plan (1 CPU and 1 GB are enough for several full rooms).
