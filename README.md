@@ -46,7 +46,7 @@ Gamepads work too. On a phone, the left thumb steers and the right thumb drives 
 
 1. At [Hetzner Cloud](https://console.hetzner.cloud) make a server: a place in Germany, Ubuntu 26.04, the smallest shared plan (1 CPU and 1 GB are enough for several full rooms).
 2. Paste the contents of `deploy/cloud-config.yaml` into the field "Cloud config" and create it.
-3. After about five minutes the game answers at the server's number with dashes, for example `https://203-0-113-7.sslip.io`. With a domain of your own: point it at the server and change `deploy/.env` in `/opt/bibis-wreck`.
+3. After about five minutes the game answers at the server's number with dashes, for example `https://203-0-113-7.sslip.io`. With a domain of your own: add A records for `@` and `www` with the server's number at the place that sold it, and write the name after `DOMAIN` in `deploy/compose.yaml`. The server takes it from `main` by itself, and the first address keeps working.
 
 The server looks for a new version of `main` every five minutes and takes it as soon as nobody is playing.
 
