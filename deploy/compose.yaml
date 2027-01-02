@@ -7,7 +7,16 @@ services:
   web:
     image: caddy:2-alpine
     restart: unless-stopped
-    command: caddy reverse-proxy --from ${ADDRESS:?set ADDRESS in deploy/.env} --to game:8080
+    environment:
+      ADDRESS: ${ADDRESS:?set ADDRESS in deploy/.env}
+      DOMAIN: "" # the game's own name, for example example.com. Its DNS needs A records for @ and www with the server's number. ADDRESS keeps working beside it.
+    command:
+      - sh
+      - -c
+      - |
+        printf '%s {\n  reverse_proxy game:8080\n}\n' $$ADDRESS $$DOMAIN > /tmp/Caddyfile
+        [ -z "$$DOMAIN" ] || printf 'www.%s {\n  redir https://%s{uri}\n}\n' $$DOMAIN $$DOMAIN >> /tmp/Caddyfile
+        exec caddy run --config /tmp/Caddyfile
     ports: ["80:80", "443:443"]
     volumes: [certificates:/data]
 volumes:

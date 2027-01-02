@@ -32,21 +32,22 @@ Gamepads work too. On a phone, the left thumb steers and the right thumb drives 
 - `public/src/data/city.js` the street plan, made by `tools/build_city.py`.
 - `public/vendor/` three.js r180 (MIT licence).
 
-## Playing with friends
+## Playing online
 
-`npm install`, then `npm start`, serves the game with private rooms on port 8080. The same pages without this server (the single-player link) simply do not show the "Play with friends" button.
+`npm install`, then `npm start`, serves the game with its rooms on port 8080. The same pages without this server (the single-player link) simply do not show the "Play online" button.
 
 - `server/room.js` is one room: who is in it, and the real match. It runs `sim/` 63 steps a second and sends the cars every third step. `server/index.js` hands out the files and guards the door (limits per address, no other websites).
 - `public/src/net/mirror.js` is the match as one browser sees it. It looks like any other match to `view/`, drives all cars ahead of the server with the same physics (`handle`, `knock`, `tug` in `sim/match.js`), starts again from every server message and lets the difference fade out. Dents, health, bolts and wrecks only ever come from the server.
 - `public/src/net/wire.js` lists everything that travels. **When you add a power:** put what it does to the driving into `handle()`, add new fields of a car that `handle()` or the screen needs to `CARF`, and new lists of loose things to `LISTS`. Report effects as events.
-- Somebody who loses the connection keeps their car for 90 seconds while a computer driver holds the wheel. Who opens the link in the middle of a round gets the car of a computer driver.
-- Tests: `node tests/round.mjs` (a whole round, every screen must agree, 20 s), `node tests/online.mjs 10 40 60 25 250` (ten friends; seconds, delay, jitter and stalls in ms), `node tests/friends.mjs` (two real pages, one on a phone, about 100 s).
+- Somebody who loses the connection keeps their car for 90 seconds while a computer driver holds the wheel. Who opens the link in the middle of a round gets the car of a computer driver, unless they were already in that round: then they get their own car back, or wait in the room if it is wrecked.
+- A room is private (only with the link) or public (in the list everybody sees, and anybody inside may start the round). `server/words.js` keeps the plainest insults out of public names; the host can remove people.
+- Tests: `node tests/rooms.mjs` (joining, leaving, coming back and the list, 10 s), `node tests/round.mjs` (a whole round, every screen must agree, 20 s), `node tests/online.mjs 10 40 60 25 250` (ten friends; seconds, delay, jitter and stalls in ms), `node tests/friends.mjs` (two real pages, one on a phone, about 100 s).
 
 ### Putting it online
 
 1. At [Hetzner Cloud](https://console.hetzner.cloud) make a server: a place in Germany, Ubuntu 26.04, the smallest shared plan (1 CPU and 1 GB are enough for several full rooms).
 2. Paste the contents of `deploy/cloud-config.yaml` into the field "Cloud config" and create it.
-3. After about five minutes the game answers at the server's number with dashes, for example `https://203-0-113-7.sslip.io`. With a domain of your own: point it at the server and change `deploy/.env` in `/opt/bibis-wreck`.
+3. After about five minutes the game answers at the server's number with dashes, for example `https://203-0-113-7.sslip.io`. With a domain of your own: add A records for `@` and `www` with the server's number at the place that sold it, and write the name after `DOMAIN` in `deploy/compose.yaml`. The server takes it from `main` by itself, and the first address keeps working.
 
 The server looks for a new version of `main` every five minutes and takes it as soon as nobody is playing.
 
