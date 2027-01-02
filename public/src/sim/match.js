@@ -25,7 +25,7 @@ export function createMatch(opts) {
     m.cars.push(c); m.byId[c.id] = c;
   });
   L.parked.forEach((p, i) => { const c = { id: 'p' + i, parked: true, spec: PARKED, v: p.v, b: makeBody(PARKED, p.x, p.z, p.h, W.at(p.x, p.z)), hp: 60, dead: false, zones: { front: 0, rear: 0, left: 0, right: 0 } }; c.rest = true; m.parked.push(c); m.byId[c.id] = c; });
-  L.coins.forEach(([x, z, y, ramp, g]) => m.coins.push({ x, z, y, g: g ?? W.at(x, z), up: g != null, ramp, air: ramp >= 0, on: ramp >= 0, at: 0, n: ramp >= 0 ? 2 : 1 }));
+  L.coins.forEach(([x, z, y, ramp, g]) => m.coins.push({ x, z, y, g: g ?? W.at(x, z), up: g != null ? 1 + (W.deckAt(x, z, .3, g + .5)?.d.id ?? 0) : 0 /* which bridge: a bolt on the bridge next door is a long way round */, ramp, air: ramp >= 0, on: ramp >= 0, at: 0, n: ramp >= 0 ? 2 : 1 }));
   lightCoins(m, true);
   m.hack = { state: 'wait', at: RULES.hackFrom + R() * (RULES.hackTo - RULES.hackFrom), x: 0, z: 0, g: 0, mx: 0, mz: 0, by: null, until: 0, caught: [] };
   m.price = c => RULES.priceStart + c.repairs * RULES.priceStep;

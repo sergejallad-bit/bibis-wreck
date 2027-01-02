@@ -5,6 +5,11 @@ import { CITY } from '../data/city.js';
 import { clamp, hyp } from './util.js';
 
 const TN = 2; // metres between two height samples
+/** Where a street meets the foot of a bridge, the ground rises with the bridge for the first metres, so that the parapet starts behind the
+ * corner and not in the mouth of the street: [bridge, metres from its start, metres from its end]. tests/roads.mjs finds missing ones. */
+const APRON = [[0, 0, 26], [1, 16, 0]];
+/** A bridge that starts in the middle of a street stays flat until it has left it: [bridge, metres]. */
+const FLAT = [[11, 7]];
 
 /** Walks along [[x, z, y], ...] and calls f(x, z, y) every st metres. */
 export function pace(p, st, f) { for (let i = 0; i + 1 < p.length; i++) { const [ax, az, ay] = p[i], [bx, bz, by] = p[i + 1], l = hyp(bx - ax, bz - az), n = Math.max(1, Math.ceil(l / st)); for (let k = i ? 1 : 0; k <= n; k++) { const t = k / n; f(ax + (bx - ax) * t, az + (bz - az) * t, ay + (by - ay) * t, (bx - ax) / (l || 1), (bz - az) / (l || 1)); } } }
@@ -14,6 +19,7 @@ export function makeGround(x0, z0, sx, sz, shops) {
   const w = Math.ceil(sx / TN) + 1, h = Math.ceil(sz / TN) + 1, H = new Float32Array(w * h), A = new Float32Array(w * h), fix = new Uint8Array(w * h);
   const stamp = (x, z, R, y, k = 1) => { for (let iz = Math.max(0, Math.ceil((z - R - z0) / TN)); iz <= Math.min(h - 1, (z + R - z0) / TN); iz++) for (let ix = Math.max(0, Math.ceil((x - R - x0) / TN)); ix <= Math.min(w - 1, (x + R - x0) / TN); ix++) { const dx = x0 + ix * TN - x, dz = z0 + iz * TN - z, d = dx * dx + dz * dz; if (d > R * R) continue; const q = k / ((d + 2) * (d + 2)), i = iz * w + ix; A[i] += q; H[i] += q * y; } };
   for (const r of CITY.roads) pace(r.p, 1, (x, z, y) => stamp(x, z, r.w + 2.5, y));
+  for (const [i, a, b] of APRON) for (const [P, n] of [[CITY.decks[i].p, a], [[...CITY.decks[i].p].reverse(), b]]) { let s = 0, l = null; if (n) pace(P, 1, (x, z, y) => { if (l) s += hyp(x - l[0], z - l[1]); l = [x, z]; if (s <= n) stamp(x, z, CITY.decks[i].w + 2.5, y); }); }
   for (const s of shops) stamp(s.x, s.z, 15, s.y, 60);
   // Away from the streets: the height model, bent so that it meets the streets without a step.
   const D = new Float32Array(w * h), bs = new Float32Array(w * h);
@@ -40,6 +46,7 @@ export function makeDecks(T, house) {
   // Where a ramp joins a bridge it takes over its height.
   for (const d of L) for (const [e, i0, s] of [[d.a, 0, 1], [d.b, d.count - 1, -1]]) if (e === 'j') { let to = null, bi = 0, bd = 9; for (const o of L) if (o !== d) { const [i, q] = near(o, d.X[i0], d.Z[i0]); if (q < bd && o.id < d.id + (o.a === 'j' ? 0 : 99)) { bd = q; to = o; bi = i; } } const g = to ? to.Y[bi] : T(d.X[i0], d.Z[i0]), m = Math.min(46, d.count >> 1); let same = 0; if (to) while (same < m - 8) { const k = i0 + s * same, [i, q] = near(to, d.X[k], d.Z[k]); if (q > to.w + d.w) break; d.Y[k] = to.Y[i]; same++; } d.hold[i0 ? 1 : 0] = same; const o = (to ? to.Y[near(to, d.X[i0 + s * same], d.Z[i0 + s * same])[0]] : g) - d.Y[i0 + s * same], m2 = Math.min(30, d.count - same - 1); for (let k = 0; k < m2; k++) { const t = 1 - k / m2; d.Y[i0 + s * (same + k)] += o * t * t * (3 - 2 * t); } }
   for (const d of L) if (!d.under) for (let i = 0; i < d.count; i++) d.Y[i] = Math.max(d.Y[i], T(d.X[i], d.Z[i])); // a bridge never dives into the hill
+  for (const [k, m] of FLAT) { const d = L[k]; for (let i = 0; i <= m; i++) d.Y[i] = T(d.X[i], d.Z[i]); d.hold[0] = m + 1; }
   // Nothing steeper than a car park ramp; ends that touch something else stay where they are.
   for (const d of L) { const n = d.count, a = Math.max(1, d.hold[0]), b = n - Math.max(1, d.hold[1]); for (let k = 0; k < 400; k++) for (let i = a; i <= b; i++) { const e = d.Y[i] - d.Y[i - 1], x = Math.abs(e) - .15; if (x <= 0) continue; const s = e > 0 ? x : -x, l = i - 1 >= a, r = i < b; if (l && r) { d.Y[i - 1] += s / 2; d.Y[i] -= s / 2; } else if (l) d.Y[i - 1] += s; else if (r) d.Y[i] -= s; } }
   for (const d of L) { const n = d.count; d.G = d.X.map((x, i) => T(x, d.Z[i])); d.C = d.Y.map((y, i) => y - d.G[i]); d.solid = []; d.open = d.X.map((_, i) => d.under && d.C[i] < -DECK.lip && (i < d.cover[0] || i > d.cover[1]));
