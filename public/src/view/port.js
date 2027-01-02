@@ -76,7 +76,7 @@ export function portHouses(B, R) {
 
 /** Steel boxes, twelve liveries. The picture holds side and doors; each box picks its row. */
 function containerMat() {
-  const H = 160, [c, g] = canvas(1024, H * 12), Q = rng(77), C = ['#7e2f22', '#1f3f63', '#8b9296', '#a2522a', '#2c5f58', '#c9c6bd', '#6b2a2c', '#35567e', '#b98b34', '#4b5a3c', '#8c3b2a', '#59636b'], N = ['BUKRA', 'KHALAS LINE', 'YALLA SEA', '', 'NO RUSH', 'COOL-ISH', 'بكرا', 'ARRIVES MAYBE', 'HABIBI SHIPPING', '', 'LOST & SHIPPED', 'شوي شوي'];
+  const H = 160, [c, g] = canvas(1024, H * 12), Q = rng(77), C = ['#7e2f22', '#1f3f63', '#8b9296', '#a2522a', '#2c5f58', '#c9c6bd', '#6b2a2c', '#35567e', '#b98b34', '#4b5a3c', '#8c3b2a', '#59636b'], N = ['BUKRA', 'KHALAS LINE', 'YALLA SEA', '', 'NO RUSH', 'COOL-ISH', 'بكرا', 'ARRIVES MAYBE', 'HABATTIKH SHIPPING', '', 'LOST & SHIPPED', 'شوي شوي'];
   for (let i = 0; i < 12; i++) { const y = i * H; g.save(); g.beginPath(); g.rect(0, y, 1024, H); g.clip(); g.fillStyle = C[i]; g.fillRect(0, y, 1024, H);
     for (let x = 14; x < 800; x += 15.6) { g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(x, y + 12, 4.5, H - 26); g.fillStyle = 'rgba(255,255,255,.13)'; g.fillRect(x + 7, y + 12, 4, H - 26); }
     g.fillStyle = 'rgba(255,255,255,.1)'; g.fillRect(0, y + 1, 1024, 8); g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(0, y + 10, 1024, 3); g.fillRect(0, y + H - 14, 1024, 14); g.fillRect(0, y, 7, H); g.fillRect(796, y, 14, H);

@@ -20,7 +20,7 @@ export const CARS = {
     cooldown: 17, duration: 6, bars: { Speed: 4, Armour: 3, Agility: 4, Punch: 3 },
   },
   micra: {
-    name: 'Sayyart el Mama', mass: 980, hl: 1.89, hw: .84, ht: 1.52, base: 2.45,
+    name: 'Zghire bas 2awiye', mass: 900, hl: 1.74, hw: .775, ht: 1.41, base: 2.25,
     accel: 17, top: 30.5, brake: 25, grip: 17.5, steer: .62, armor: .97, nose: 1.12,
     power: 'nosee', powerName: 'Ma Sheftak!', powerText: 'For 5 seconds you drive as if nobody is there. Nothing hurts you, and every car you touch goes flying.',
     cooldown: 20, duration: 5, bars: { Speed: 3, Armour: 1, Agility: 5, Punch: 2 },
