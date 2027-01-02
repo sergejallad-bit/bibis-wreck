@@ -19,7 +19,7 @@ kbd{display:inline-block;min-width:24px;padding:1px 6px;margin-inline-end:3px;bo
 #rivals i{display:block;height:4px;margin-top:3px;border-radius:2px;background:linear-gradient(90deg,var(--c) var(--h),#fff3 var(--h))}
 #rivals .me{background:var(--red)}#rivals .out{opacity:.42;text-decoration:line-through}
 #purse{position:absolute;top:14px;left:18px;display:flex;align-items:center;gap:10px;font-weight:600}
-#purse b{font:400 40px/1 var(--disp);min-width:22px}#volt{width:38px;height:46px;fill:#ffd21f;stroke:#7a4b00;stroke-width:1.2;stroke-linejoin:round;filter:drop-shadow(0 0 8px #ffb300aa)}
+#purse b{font:400 40px/1 var(--disp);min-width:22px}#purse div{white-space:nowrap}#purse b{display:inline-block}#need{font:400 27px/1 var(--disp);opacity:.8}#purse.can b,#purse.can #need{color:var(--mint);opacity:1}#volt{width:38px;height:46px;fill:#ffd21f;stroke:#7a4b00;stroke-width:1.2;stroke-linejoin:round;filter:drop-shadow(0 0 8px #ffb300aa)}
 #purse b.pop{animation:pop .3s}@keyframes pop{40%{transform:scale(1.28)}}
 #purse small{display:block;font-weight:400;font-size:13px}
 #feed{position:absolute;top:84px;right:18px;display:grid;gap:5px;justify-items:end;font-size:14px}
@@ -86,7 +86,7 @@ button:active:not(:disabled){transform:translateY(2px)}:focus-visible{outline:3p
 #wheel{position:absolute;left:calc(var(--sl) + 96px);top:auto;bottom:-6px;width:172px;height:64px;margin:-32px 0 0 -86px;border:2px solid #fff6;border-radius:32px;background:#211a1480}
 .touch #wheel:not(.held){bottom:34px}.touch #wheel::before,.touch #wheel::after{content:"◀";position:absolute;top:50%;left:12px;transform:translateY(-50%);font-size:15px;opacity:.7}.touch #wheel::after{content:"▶";left:auto;right:12px}
 #wheel i{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px;border-radius:50%;background:#fff4dccc;box-shadow:0 2px 8px #0008}#wheel.held i{background:var(--sun)}
-.touch #purse{top:10px;left:var(--sl);gap:8px}.touch #purse b{font-size:28px}.touch #volt{width:26px;height:34px}.touch #purse span{font-size:0}.touch #purse small{font-size:11px;line-height:1.35}
+.touch #purse{top:10px;left:var(--sl);gap:8px}.touch #purse b{font-size:28px}.touch #need{font-size:20px}.touch #volt{width:26px;height:34px}.touch #purse span{font-size:0}.touch #purse small{font-size:11px;line-height:1.35}
 .touch #rivals{top:10px;right:calc(var(--sr) + 104px);gap:4px}.touch #rivals div{width:clamp(32px,calc((100*var(--vw) - 372px)/var(--n,10)),84px);padding:3px 5px 4px;font-size:10px;border-radius:5px}
 .touch #map{top:8px;bottom:auto;right:var(--sr);width:96px;height:96px;box-shadow:0 0 0 3px #211a14c4}
 .touch #feed{top:44px;right:calc(var(--sr) + 108px);font-size:11px;gap:3px}.touch #feed p{padding:2px 8px}.touch #feed p:nth-last-child(n+3){display:none}
