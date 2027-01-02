@@ -1,6 +1,6 @@
 // The rules of a match. Pure state + step(inputs): no graphics, no clock, no Math.random,
 // so the same code can later run on a server for online play.
-import { clamp, hyp, rng } from './util.js';
+import { clamp, hyp, rng, wrap } from './util.js';
 import { WORLD as W, LAYOUT, PROP_TYPES, SHOPS } from './world.js';
 import { CARS, CAR_IDS, PARKED, BARRIER } from './cars.js';
 import { makeBody, drive, hitWalls, hitCars, fwd, speed } from './physics.js';
@@ -8,7 +8,7 @@ import { makeBrain, DRIVERS, aiInput } from './ai.js';
 
 export const DT = 1 / 60;
 export const RULES = { rain: .87, // grip on a wet road
-  dmg: .34, wall: .22, maxHit: 48, wreckStays: 22, lastLegs: 34, burnDown: 1.25, desperate: 1.35, resetWait: 4, closing: 420, tokensPerWreck: 5, coinCount: 38, coinBack: 14, repairTime: 4, repairHeal: 60, repairWait: 14, priceStart: 3, priceStep: 2, boostPrice: 3, order: 6, hackFrom: 45, hackTo: 85, hackWarn: 2, hackReach: 11, creditTime: 7, aiVsHuman: .8 };
+  dmg: .34, wall: .22, maxHit: 48, wreckStays: 22, lastLegs: 34, burnDown: 1.25, desperate: 1.35, resetWait: 4, closing: 420, tokensPerWreck: 5, coinCount: 38, coinBack: 14, repairTime: 4, repairHeal: 60, repairWait: 14, priceStart: 3, priceStep: 2, boostPrice: 3, order: 6, nosee: 8, spin: 10, hackFrom: 45, hackTo: 85, hackWarn: 2, hackReach: 11, creditTime: 7, aiVsHuman: .8 };
 
 /** opts: {seed, players:[{car, human?, name?, color}]} */
 export function createMatch(opts) {
@@ -54,7 +54,7 @@ function blow(m, c, x, z, r, v) { m.props.forEach((p, i) => { if (!p.alive || p.
 export function damage(m, c, amount, by, zone, l, dir, cause, look = 0) {
   if (c.dead || c.block || amount <= 0) return;
   if (c.active === 'stop' && by && by !== c && cause === 'ram' && zone !== 'front') { if (!by.parked) { emit(m, 'bounce', { id: c.id, by: by.id, x: c.b.x, z: c.b.z, stop: 1 }); fling(m, by, by.b.x - c.b.x, by.b.z - c.b.z, 9, 8); damage(m, by, amount * 1.25, c, 'front', [by.spec.hl, 0], [-Math.cos(by.b.h), -Math.sin(by.b.h)], 'stop'); } return; }
-  if (c.active === 'hook') amount *= 1.5;
+  if (c.active === 'hook') amount *= 1.5; if (c.active === 'nosee') return; if (c.active === 'spin' && cause === 'ram') amount *= .45;
   if (c.active === 'shield' && cause !== 'father') { if (by && by !== c && !by.parked) { emit(m, 'bounce', { id: c.id, by: by.id, x: c.b.x, z: c.b.z }); fling(m, by, by.b.x - c.b.x, by.b.z - c.b.z, 15, 8); damage(m, by, amount * .9, c, 'front', [by.spec.hl, 0], [-Math.cos(by.b.h), -Math.sin(by.b.h)], 'father'); } return; }
   if (by && by.active === 'assist') { amount *= 1.4; if (cause === 'ram' && amount > 7 && fling(m, c, c.b.x - by.b.x, c.b.z - by.b.z, 7, 6)) emit(m, 'smash', { id: c.id, by: by.id, x: c.b.x, z: c.b.z }); } if (m.closed) amount *= 1.5;
   if (by && !c.parked && !by.parked) { c.lastHitBy = by.id; c.lastHitT = m.t; }
@@ -94,7 +94,7 @@ function nearest(m, c, r, los) {
   for (const o of m.cars) { if (o === c || o.dead || !level(o.b, c.b, 4)) continue; const d = hyp(o.b.x - c.b.x, o.b.z - c.b.z); if (d < bd && (!los || W.clear(c.b.x, c.b.z, o.b.x, o.b.z, .2, c.b.g, o.b.g))) { bd = d; best = o; } }
   return best;
 }
-export const RANGE = { hook: 17, horn: 16, order: 34 };
+export const RANGE = { hook: 17, horn: 16, order: 34, spin: 5.2 };
 /** Who would get a delivery now: the nearest first, also round the corner. */
 export const hungry = (m, c) => m.cars.filter(o => o !== c && !o.dead && level(o.b, c.b, 7) && hyp(o.b.x - c.b.x, o.b.z - c.b.z) < RANGE.order).sort((p, q) => hyp(p.b.x - c.b.x, p.b.z - c.b.z) - hyp(q.b.x - c.b.x, q.b.z - c.b.z));
 /** Who the power would hit right now; the screen uses it to mark the target. */
@@ -111,6 +111,7 @@ function usePower(m, c) {
     fling(m, o, dx, dz, 29 - d * .9, 9 - d * .25); if (!o.dead && !o.parked) { o.lastHitBy = c.id; o.lastHitT = m.t; damage(m, o, 7, c, null, null, [dx / d, dz / d], 'horn'); }
   }
   if (p === 'horn') blow(m, c, c.b.x, c.b.z, 11, 15);
+  if (p === 'spin') { c.dir = speed(c.b) > 4 && c.b.vx * Math.cos(c.b.h) + c.b.vz * Math.sin(c.b.h) > 0 ? Math.atan2(c.b.vz, c.b.vx) : c.b.h; c.turn = m.R() < .5 ? -1 : 1; c.swept = {}; }
   if (p === 'stop') { blow(m, c, c.b.x, c.b.z, 6, 9); for (const o of m.cars) { const d = hyp(o.b.x - c.b.x, o.b.z - c.b.z); if (o !== c && !o.dead && level(o.b, c.b) && d < 7 && d > c.spec.hl + o.spec.hw + .6) fling(m, o, o.b.x - c.b.x, o.b.z - c.b.z, 7, 5); } }
   if (p === 'checkpoint') { // four blocks side by side across the road, where there is room for them
     const [fx, fz] = fwd(c.b), d = c.spec.hl + 2.4, all = [...m.cars, ...m.parked]; m.blockN ??= 0;
@@ -132,11 +133,14 @@ function reset(m, c) {
 /** How a car answers to its driver, with everything that is broken on it. Online, every browser runs this too, to guess ahead. */
 export function handle(m, c, inp) {
   if (c.dead) c.b.tractionMul = .45; if (c.active === 'stop') inp = { ...inp, throttle: 0, hand: 1 };
+  const top = c.active === 'spin' && !c.dead; if (top) { // a spinning top: the stick says where it travels, the car just turns
+    const t = c.brain && m.byId[c.brain.target], robot = c.brain || c.far, turn = t && !t.dead ? clamp(wrap(Math.atan2(t.b.z - c.b.z, t.b.x - c.b.x) - c.dir) * 3, -1, 1) : robot ? 0 : inp.steer, go = robot ? 1 : inp.throttle; c.dir = wrap(c.dir + turn * 2.6 * DT);
+    if (!c.b.air && !c.b.roof) { const v = go > .1 ? 15 : go < -.1 ? 3 : 9, k = Math.min(1, DT * 5); c.b.vx += (Math.cos(c.dir) * v - c.b.vx) * k; c.b.vz += (Math.sin(c.dir) * v - c.b.vz) * k; c.b.w = c.turn * 11; c.b.stun = Math.max(c.b.stun, .05); } inp = { throttle: 0, steer: 0, hand: 1, power: inp.power }; }
   c.throttle = inp.throttle; c.hand = inp.hand; c.steerIn = inp.steer;
   // A battered car is slower and pulls towards its missing wheel, but it always drives.
   const hurt = (1 - Math.min(.16, c.zones.front * .0016)) * (1 - c.lost * .07) * (c.crit ? .9 : 1) * (c.broken.radiator ? .9 : 1), pull = (c.broken.steering || 0) * .05 + ((c.wheels[1] <= 0) - (c.wheels[0] <= 0)) * .07 + ((c.wheels[3] <= 0) - (c.wheels[2] <= 0)) * .03; if (!c.dead) c.b.tractionMul = (1 - c.lost * .1) * m.grip;
   if (pull && speed(c.b) > 2) inp = { ...inp, steer: clamp(inp.steer + pull, -1, 1) };
-  return drive(c.b, inp, DT, (c.hookedBy ? .3 : c.blind > 0 ? .55 : 1) * (c.broken.gearbox ? .8 : 1) * hurt * (c.active === 'smoke' ? 1.5 : c.active === 'hook' ? 1.3 : 1), hurt * (c.active === 'smoke' ? 1.2 : 1), W);
+  const land = drive(c.b, inp, DT, (c.hookedBy ? .3 : c.blind > 0 ? .55 : 1) * (c.broken.gearbox ? .8 : 1) * hurt * (c.active === 'smoke' || c.active === 'nosee' ? 1.5 : c.active === 'hook' ? 1.3 : 1), hurt * (c.active === 'smoke' ? 1.2 : c.active === 'nosee' ? 1.12 : 1), W); if (top && !c.b.air) c.b.slip = 7; return land;
 }
 /** What a crash does to the two cars besides the push: a moment without control, and a flight for the lighter or the surprised one. */
 export function knock(a, b, h) {
@@ -161,9 +165,13 @@ export function tug(c, o) {
 }
 
 function powers(m, c) {
-  const [fx, fz] = fwd(c.b), tail = c.spec.hl + 1.2, firm = c.active === 'stop' && m.t < c.until ? .06 : 1; if (c.spec.power === 'stop') { c.b.invM = firm / c.spec.mass; c.b.invI = firm * 12 / (c.spec.mass * 1.25 * 4 * (c.spec.hl ** 2 + c.spec.hw ** 2)); if (firm < 1 && !c.b.air) { c.b.vx *= .7; c.b.vz *= .7; c.b.w *= .7; } }
+  const [fx, fz] = fwd(c.b), tail = c.spec.hl + 1.2, firm = c.active === 'stop' && m.t < c.until ? .06 : c.active === 'nosee' ? .1 : 1; if (c.spec.power === 'stop' || c.spec.power === 'nosee') { c.b.invM = firm / c.spec.mass; c.b.invI = firm * 12 / (c.spec.mass * 1.25 * 4 * (c.spec.hl ** 2 + c.spec.hw ** 2)); if (firm < .1 && !c.b.air) { c.b.vx *= .7; c.b.vz *= .7; c.b.w *= .7; } }
   if (c.active === 'smoke' && m.t > c.nextDrop) { c.nextDrop = m.t + .16; const k = { x: c.b.x - fx * tail, z: c.b.z - fz * tail, g: c.b.g, r: 4, end: m.t + 6, by: c.id }; m.clouds.push(k); emit(m, 'cloud', { x: k.x, z: k.z, g: k.g }); }
   if (c.active === 'melons' && m.t > c.nextDrop) { c.nextDrop = m.t + .22; const v = m.R.range(-5, 5); m.melonN = (m.melonN || 0) + 1; const r = m.melonN % 4 === 2 ? 1.2 : .6; m.melons.push({ n: m.melonN, r, g: c.b.g, x: c.b.x - fx * (tail + r), z: c.b.z - fz * (tail + r), vx: c.b.vx * .35 - fx * 3 - fz * v, vz: c.b.vz * .35 - fz * 3 + fx * v, end: m.t + 13, by: c.id }); emit(m, 'melon', { id: c.id }); }
+  if (c.active === 'spin') { // everybody within reach of the tail gets it once in a while
+    for (const o of m.cars) { if (o === c || o.dead || !level(o.b, c.b) || m.t < (c.swept[o.id] || 0)) continue; const dx = o.b.x - c.b.x, dz = o.b.z - c.b.z, d = hyp(dx, dz) || 1; if (d > RANGE.spin + o.spec.hl * .35) continue; c.swept[o.id] = m.t + .8; if (fling(m, o, dx - dz * c.turn * .7, dz + dx * c.turn * .7, 15, 7.5)) { emit(m, 'whip', { id: o.id, by: c.id, x: o.b.x, z: o.b.z }); damage(m, o, RULES.spin, c, null, null, [dx / d, dz / d], 'spin'); } }
+    for (const o of m.parked) if (!o.gone && !o.block && level(o.b, c.b) && hyp(o.b.x - c.b.x, o.b.z - c.b.z) < RANGE.spin) fling(m, o, o.b.x - c.b.x, o.b.z - c.b.z, 9, 5);
+    if (m.t > c.nextDrop) { c.nextDrop = m.t + .15; blow(m, c, c.b.x, c.b.z, 3.8, 12); } }
   if (c.active === 'order' && m.t > c.nextDrop) { // a box for each of the nearest three, then again. It lands where they are going to be.
     c.nextDrop = m.t + .3; const L = hungry(m, c).slice(0, 3); if (L.length) { c.orderN = (c.orderN || 0) + 1; const o = L[c.orderN % L.length], d = hyp(o.b.x - c.b.x, o.b.z - c.b.z), T = .45 + d * .016, x = o.b.x + o.b.vx * T * .9, z = o.b.z + o.b.vz * T * .9; m.orders.push({ n: c.orderN, by: c.id, to: o.id, x0: c.b.x - fx * c.spec.hl * .7, z0: c.b.z - fz * c.spec.hl * .7, y0: c.b.g + c.b.y + 1.7, x1: x, z1: z, t0: m.t, T, x: c.b.x, y: 0, z: c.b.z }); emit(m, 'toss', { id: c.id }); } }
   if (c.active === 'assist' && m.t > (c.nextDodge || 0) && !c.b.air && !c.hookedBy) for (const o of m.cars) {
@@ -176,7 +184,8 @@ function powers(m, c) {
     if (!o || o.dead) release(m, c);
     else tug(c, o);
   }
-  if (c.active && m.t > c.until) { const was = c.active, o = was === 'hook' && m.byId[c.hooked]; release(m, c); if (o && !o.dead) { const v = speed(o.b); o.flungT = -9; fling(m, o, v > 3 ? o.b.vx : -fx, v > 3 ? o.b.vz : -fz, 17, 8); emit(m, 'sling', { id: o.id, by: c.id }); damage(m, o, 6, c, null, null, [0, 0], 'sling'); } emit(m, 'powerEnd', { id: c.id, power: was }); }
+  if (c.active === 'spin' && m.t > c.until && m.t < c.until + .9 && Math.abs(wrap(c.b.h - c.dir)) > .25) return; // one more turn, until the nose points where it is going
+  if (c.active && m.t > c.until) { if (c.active === 'spin') { const v = Math.max(speed(c.b), 15); c.b.h = c.dir; c.b.w = 0; c.b.stun = 0; if (!c.b.air) { c.b.vx = Math.cos(c.dir) * v; c.b.vz = Math.sin(c.dir) * v; } } const was = c.active, o = was === 'hook' && m.byId[c.hooked]; release(m, c); if (o && !o.dead) { const v = speed(o.b); o.flungT = -9; fling(m, o, v > 3 ? o.b.vx : -fx, v > 3 ? o.b.vz : -fz, 17, 8); emit(m, 'sling', { id: o.id, by: c.id }); damage(m, o, 6, c, null, null, [0, 0], 'sling'); } emit(m, 'powerEnd', { id: c.id, power: was }); }
 }
 
 /** The street furniture a car could touch soon. Looked up again after every 15 metres, because there are more than a thousand pieces. */
@@ -221,6 +230,8 @@ c.blind = Math.max(0, c.blind - DT); for (const k of m.clouds) if (k.by !== c.id
   for (let i = 0; i < bodies.length; i++) for (let j = i + 1; j < bodies.length; j++) {
     const a = bodies[i], b = bodies[j]; if (a.rest && b.rest) continue;
     const h = hitCars(a.b, b.b); if (!h) continue; a.rest = b.rest = false; if (h.v < 1.2) continue;
+    const blindOne = a.active === 'nosee' ? a : b.active === 'nosee' ? b : null, seen = blindOne === a ? b : a; if (blindOne && blindOne.active !== seen.active) { // "sorry, did not see you"
+      if (fling(m, seen, seen.b.x - blindOne.b.x + blindOne.b.vx * .12, seen.b.z - blindOne.b.z + blindOne.b.vz * .12, 15, 7.5)) { const l = seen === a ? h.la : h.lb, s = seen === a ? -1 : 1; emit(m, 'sorry', { id: seen.id, by: blindOne.id, x: h.x, z: h.z }); emit(m, 'crash', { a: a.id, b: b.id, v: Math.max(8, h.v), x: h.x, z: h.z, nx: h.nx, nz: h.nz }); damage(m, seen, RULES.nosee, blindOne, zoneOf(seen, l), l, [h.nx * s, h.nz * s], 'nosee'); } continue; }
     const za = zoneOf(a, h.la), zb = zoneOf(b, h.lb), e = Math.pow(Math.max(0, h.v - 3), 1.28) * RULES.dmg, tm = a.spec.mass + b.spec.mass;
     // Whoever brings the speed gets the better of the crash. That is what makes a clean ram worth lining up.
     const pa = Math.max(0, h.va), pb = Math.max(0, h.vb), sh = pa + pb > .5 ? pa / (pa + pb) : .5;

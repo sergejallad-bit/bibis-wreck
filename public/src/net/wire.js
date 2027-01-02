@@ -37,7 +37,7 @@ export function readInputs(buf) { if (buf.byteLength < 6) return null; const d =
 // ---------- the slow part: everything that only changes now and then ----------
 const r = (v, k = 100) => Math.round(v * k) / k, CARF = {
   tokens: c => c.tokens, active: c => c.active, until: c => r(c.until || 0), repairs: c => c.repairs, repairing: c => c.repairing, dead: c => c.dead, deadT: c => r(c.deadT || 0), gone: c => !!c.gone, place: c => c.place, wrecks: c => c.wrecks, dealt: c => Math.round(c.dealt), crit: c => c.crit, lost: c => c.lost, hooked: c => c.hooked, hookedBy: c => c.hookedBy || null, broken: c => c.broken, name: c => c.name, human: c => c.human,
-  zones: c => ({ front: r(c.zones.front, 2), rear: r(c.zones.rear, 2), left: r(c.zones.left, 2), right: r(c.zones.right, 2) }), wheels: c => c.wheels.map(v => r(v, 1) || (v > 0 ? 1 : 0)), firm: c => r(c.b.invM * c.spec.mass),
+  zones: c => ({ front: r(c.zones.front, 2), rear: r(c.zones.rear, 2), left: r(c.zones.left, 2), right: r(c.zones.right, 2) }), wheels: c => c.wheels.map(v => r(v, 1) || (v > 0 ? 1 : 0)), firm: c => r(c.b.invM * c.spec.mass), dir0: c => (c.active === 'spin' ? r(c.dir, 1000) : 0), turn: c => c.turn || 0,
 }, MATCHF = {
   closed: m => !!m.closed, over: m => m.over, winner: m => m.winner, shops: m => m.shops.map(s => [s.user, r(Math.min(s.ready, 1e6), 10)]), coins: m => m.coins.flatMap((k, i) => (k.on && !k.drop ? [i] : [])), drops: m => m.coins.filter(k => k.drop).map(k => [r(k.x), r(k.z), k.y, r(k.g), k.n]),
   hack: m => ({ state: m.hack.state, x: r(m.hack.x), z: r(m.hack.z), g: r(m.hack.g), mx: r(m.hack.mx), mz: r(m.hack.mz), by: m.hack.by, until: r(m.hack.until), caught: m.hack.caught.map(q => [q[0], m.shops.indexOf(q[1])]) }),
@@ -50,7 +50,7 @@ const plain = o => { const q = {}; for (const k in o) { const v = o[k]; if (type
 export function changes(was, now) { const L = []; for (const [k, v] of now) if (was.get(k) !== v) L.push(`["${k}",${v}]`); return '[' + L.join() + ']'; }
 /** Writes one fact into a match. Returns what the screen may want to know about: nothing, mostly. */
 export function apply(m, k, v) {
-  const d = k.indexOf('.'); if (d > 0) { const c = m.byId[k.slice(0, d)], f = k.slice(d + 1); if (!c) return; if (f === 'firm') { c.b.invM = v / c.spec.mass; c.b.invI = v * 12 / (c.spec.mass * 1.25 * 4 * (c.spec.hl ** 2 + c.spec.hw ** 2)); c.firm = v; } else if (f === 'human') { c.human = v; } else if (f !== 'name' || c.id !== m.mine) c[f] = v; if (f === 'hooked' && v) { const o = m.byId[v]; c.rope = Math.max(5, Math.hypot(o.b.x - c.b.x, o.b.z - c.b.z)); } return; }
+  const d = k.indexOf('.'); if (d > 0) { const c = m.byId[k.slice(0, d)], f = k.slice(d + 1); if (!c) return; if (f === 'firm') { c.b.invM = v / c.spec.mass; c.b.invI = v * 12 / (c.spec.mass * 1.25 * 4 * (c.spec.hl ** 2 + c.spec.hw ** 2)); c.firm = v; } else if (f === 'dir0') c.dir = c.dir0 = v; else if (f !== 'name' || c.id !== m.mine) c[f] = v; if (f === 'hooked' && v) { const o = m.byId[v]; c.rope = Math.max(5, Math.hypot(o.b.x - c.b.x, o.b.z - c.b.z)); } return; }
   if (k === 'shops') v.forEach(([u, t], i) => { m.shops[i].user = u; m.shops[i].ready = t; });
   else if (k === 'coins') { const on = new Set(v); m.coins.forEach((q, i) => { if (!q.drop) q.on = on.has(i); }); }
   else if (k === 'drops') m.coins = m.coins.filter(q => !q.drop).concat(v.map(([x, z, y, g, n]) => ({ x, z, y, g, n, on: true, drop: true })));

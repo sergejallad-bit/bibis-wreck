@@ -2,7 +2,7 @@
 
 A car wrecking game for the browser, set in the streets of Gemmayzeh and Mar Mikhael in Beirut. Ram the other drivers, collect tokens, repair when you can afford it, and be the last car running.
 
-This is step 1, "prove the fun": two long parallel streets (Gouraud and Armenia, and the Charles Helou highway) with side streets, a delivery scooter and eight cars (old taxi, fancy car, small SUV, worn minibus, mountain bus, army Hummer, yellow tow truck, painted truck), rounds of up to ten cars (you and nine computer drivers, fewer in the settings), crash damage, tokens, ramps and two repair shops.
+This is step 1, "prove the fun": two long parallel streets (Gouraud and Armenia, and the Charles Helou highway) with side streets, a delivery scooter and ten cars (old taxi, fancy car, small SUV, small white hatchback, boxy 1980s saloon, worn minibus, mountain bus, army Hummer, yellow tow truck, painted truck), rounds of up to ten cars (you and nine computer drivers, fewer in the settings), crash damage, tokens, ramps and two repair shops.
 
 At zero health a car is not out yet: it burns, still drives and hits harder for up to half a minute, unless it reaches a repair shop first. After 7 minutes the shops close and every hit hurts 50% more, so matches always end.
 
@@ -66,7 +66,7 @@ Street plan and building outlines © OpenStreetMap contributors, available under
 - `view/street.js` builds the road surface, pavements, poles, cables and litter; it was modelled after photos of Gemmayzeh and Mar Mikhael.
 - `view/frame.js`: each car has a lattice of 275 nodes joined by beams. A crash pushes the true shape of the obstacle (wall, lamp post, other car) into it; beams bend for good and snap when overstretched. All panels are skinned to the lattice.
 - `view/sky.js` is the time of day and the weather: colours per hour, sun, moon, clouds, rain, power cuts. Street lamps are one small picture of the whole city that every lit material reads; headlights are a short loop in the same place.
-- `view/garage.js` holds the eight cars (the delivery scooter is in `view/bike.js`), built with `view/sculpt.js` (a body is a formula; windows, doors and arches are cut out of its skin) and painted by `view/paintwork.js` (livery, dirt, rust).
+- `view/garage.js` holds the ten cars (the delivery scooter is in `view/bike.js`), built with `view/sculpt.js` (a body is a formula; windows, doors and arches are cut out of its skin) and painted by `view/paintwork.js` (livery, dirt, rust).
 - `view/carskin.js`: the bending itself runs on the graphics card. One small data texture per car holds the node positions and how each panel hangs; a car is a handful of meshes, with a rough copy for shadows and distance. Dents ease in over a fraction of a second.
 - `view/carmodels.js`: `panels()` cuts each body into nose, tail, fenders and quarters and adds a core, radiator and battery behind them; `BREAK` lists when each part falls off.
 - `sim/match.js`: `c.broken` holds breakdowns (radiator, gearbox, steering, exhaust) and `step` applies what they do to the driving. Looks never feed back into the rules.

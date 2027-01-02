@@ -19,8 +19,20 @@ export const CARS = {
     power: 'assist', powerName: 'Driver Assist', powerText: 'For 6 seconds the car rolls out of the way of anything about to hit you, and your own hits launch people.',
     cooldown: 17, duration: 6, bars: { Speed: 4, Armour: 3, Agility: 4, Punch: 3 },
   },
+  micra: {
+    name: 'Sayyart el Mama', mass: 980, hl: 1.89, hw: .84, ht: 1.52, base: 2.45,
+    accel: 17, top: 30.5, brake: 25, grip: 17.5, steer: .62, armor: .97, nose: 1.12,
+    power: 'nosee', powerName: 'Ma Sheftak!', powerText: 'For 5 seconds you drive as if nobody is there. Nothing hurts you, and every car you touch goes flying.',
+    cooldown: 20, duration: 5, bars: { Speed: 3, Armour: 1, Agility: 5, Punch: 2 },
+  },
+  batta: {
+    name: 'El Batta', mass: 1180, hl: 2.16, hw: .84, ht: 1.38, base: 2.57,
+    accel: 19, top: 33, brake: 24, grip: 15.5, steer: .64, armor: 1.03, nose: 1.18,
+    power: 'spin', powerName: 'Tashfit!', powerText: 'For 3 seconds the car spins like a top in a cloud of tyre smoke. You steer the top, and everybody it reaches is thrown away.',
+    cooldown: 16, duration: 3, bars: { Speed: 4, Armour: 2, Agility: 4, Punch: 3 },
+  },
   van: {
-    name: '3al Zewye, Ma3lem', mass: 1900, hl: 2.4, hw: .87, ht: 1.97, base: 2.6,
+    name: '3al Zewye, M3allem', mass: 1900, hl: 2.4, hw: .87, ht: 1.97, base: 2.6,
     accel: 15, top: 28, brake: 24, grip: 14, steer: .6, armor: 1.25, nose: 1.15,
     power: 'stop', powerName: 'Nazzelne Hon!', powerText: 'Somebody waved, so you stop dead. For 3 seconds whoever runs into you takes the damage and a flight.',
     cooldown: 14, duration: 3, bars: { Speed: 3, Armour: 3, Agility: 3, Punch: 2 },
@@ -32,7 +44,7 @@ export const CARS = {
     cooldown: 18, duration: 5, bars: { Speed: 1, Armour: 5, Agility: 1, Punch: 4 },
   },
   hummer: {
-    name: 'Ntor Hon', mass: 2900, hl: 2.5, hw: 1.1, ht: 1.9, base: 3.3,
+    name: 'Mar7aba Watan', mass: 2900, hl: 2.5, hw: 1.1, ht: 1.9, base: 3.3,
     accel: 13.5, top: 26.5, brake: 20, grip: 13.5, steer: .46, armor: 1.48, nose: 1.15,
     power: 'checkpoint', powerName: 'Wa22ef 3endak!', powerText: 'Sets up a checkpoint behind you: four concrete barriers fall from the sky and close the road for 7 seconds. Whoever was following you can wait, or hit them.',
     cooldown: 18, duration: 1, bars: { Speed: 2, Armour: 5, Agility: 1, Punch: 4 },

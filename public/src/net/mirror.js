@@ -18,7 +18,7 @@ export function createMirror(start, send) {
   m.mine = start.you; m.online = true; m.tick = start.tick + 8; m.known = null; m.rate = 1; m.frozen = false; m.ended = false; m.hit = new Map();
   m.stats = { fixes: 0, off: [], mine: [], late: 0, lead: 0, jumps: 0 };
   let queue = [], fresh = null, out = [], outFrom = 0, lead = 0, margins = [], lists = {};
-  for (const c of m.cars) { c.s = { ...c.b }; c.o = null; c.inp = IDLE; c.firm = 1; }
+  for (const c of m.cars) { c.s = { ...c.b }; c.o = null; c.inp = IDLE; c.firm = 1; c.far = c !== me; }
   for (const c of m.parked) { c.s = { ...c.b }; c.home = { ...c.b }; c.restHome = true; c.o = null; }
 
   /** What the server sends, in order. */
@@ -36,7 +36,7 @@ export function createMirror(start, send) {
     for (const c of P) if (!c.rest) { drive(c.s, IDLE, DT, 1, 1, W); c.moved = true; }
     for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
       const a = all[i], b = all[j], dx = a.s.x - b.s.x, dz = a.s.z - b.s.z; if (dx * dx + dz * dz > 90 || (a.rest && b.rest)) continue; const h = hitCars(a.s, b.s); if (!h) continue; a.rest = b.rest = false; if (h.v < 1.2) continue;
-      const qa = a.b, qb = b.b; a.b = a.s; b.b = b.s; knock(a, b, h); a.b = qa; b.b = qb;
+      const qa = a.b, qb = b.b; a.b = a.s; b.b = b.s; if ((a.active === 'nosee') === (b.active === 'nosee')) knock(a, b, h); a.b = qa; b.b = qb;
       if (!quiet && (a === me || b === me) && !me.dead) say('crash', { a: a.id, b: b.id, v: h.v, x: h.x, z: h.z, nx: h.nx, nz: h.nz });
     }
     for (const c of all) { if (c.rest) continue; const h = hitWalls(c.s, W); if (h && h.v >= 2 && c === me && !quiet && !me.dead) say('wall', { id: c.id, v: h.v, x: h.x, z: h.z, nx: h.nx, nz: h.nz }); }
@@ -55,7 +55,7 @@ export function createMirror(start, send) {
   // ---------- starting again from what the server says ----------
   function rebase(S) {
     const was = new Map(); for (const c of [...m.cars, ...(m.near || [])]) was.set(c, pose(c.s)); const jump = m.jumped; m.jumped = null;
-    for (const q of S.cars) { const c = m.cars[q.i]; Object.assign(c.s, q.b); c.inp = q.inp; c.hp = q.hp; c.last = q.last; c.charge = q.charge; c.blind = q.blind; c.b.invM = c.s.invM = c.firm / c.spec.mass; c.b.invI = c.s.invI = c.firm * 12 / (c.spec.mass * 1.25 * 4 * (c.spec.hl ** 2 + c.spec.hw ** 2)); }
+    for (const q of S.cars) { const c = m.cars[q.i]; Object.assign(c.s, q.b); c.inp = q.inp; c.hp = q.hp; c.last = q.last; c.charge = q.charge; c.blind = q.blind; if (c.active === 'spin') c.dir = c.dir0; c.b.invM = c.s.invM = c.firm / c.spec.mass; c.b.invI = c.s.invI = c.firm * 12 / (c.spec.mass * 1.25 * 4 * (c.spec.hl ** 2 + c.spec.hw ** 2)); }
     for (const q of S.moved) { const c = m.byId[q.id]; if (c) { Object.assign(c.home, q.b); c.restHome = speed(q.b) < .01 && !q.b.y && !q.b.roof; c.moved = true; } }
     m.near = m.parked.filter(c => !c.gone && (c.moved || m.cars.some(k => !k.gone && Math.abs(k.s.x - c.home.x) < 45 && Math.abs(k.s.z - c.home.z) < 45)));
     for (const c of m.near) { if (!was.has(c)) was.set(c, pose(c.s)); if (c.moved) { Object.assign(c.s, c.home); c.moved = false; } c.rest = c.restHome; }
