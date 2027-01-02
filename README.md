@@ -58,6 +58,13 @@ The streets inside the green zone (George Haddad Avenue to the river, Charles He
 - `sim/ground.js`: street heights, bridges and underpasses. `sim/world.js`: collisions on every level.
 - `view/roads.js`: lines, crossings, barriers, gantries, name plates. `view/bridges.js`: everything on another level. `view/pack.js`: small vertices, so that the whole map fits in memory.
 
+## Graphics settings
+
+Fastest (-1), Light (0), Balanced (1) and Rich (2), stored as `bw-q2`. `guess()` in `view/device.js` picks the first one from the name of the graphics chip. `pace()` in `view/main.js` measures the menu for two seconds and goes down a setting when it is slow; `adapt()` does the same during a round, after it has lowered sharpness and view distance.
+
+- `view/lean.js` is Fastest: shorter light sums (in shader code: `#ifdef ${LEAN}`), city shadows drawn once every 16 m, one step to the screen. When you write a new material with many texture lookups, give it a short version there too.
+- `node tests/shot.mjs tests/slow.mjs` with `PHONE=1` plays pretended frame times and checks that slow phones go down and fast ones do not.
+
 ## Tests
 
 `node tests/roads.mjs` looks for walls, trees, narrow places and dead ends on every street and bridge; `node tests/drive.mjs taxi` (or `bus 0 2` for half of it) drives every street both ways. `node tests/shot.mjs tests/drawn.mjs` compares the picture with the collisions: walls, fences and houses drawn where cars can drive (three harmless places are left: two bridge posts and a sign). Run all three after every change to the map, the houses or the port. `node tests/decks.mjs` drives every bridge and underpass both ways. `node tests/shot.mjs tests/watch.mjs` loses on purpose and watches the rest. `node tests/shot.mjs tests/sky.mjs` starts every sky. `node tests/shot.mjs tests/sound.mjs` listens after losing, pausing and changing the car.

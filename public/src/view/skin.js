@@ -6,6 +6,7 @@ import { lin } from './face.js';
 import { noise } from './street.js';
 import { TOUCH } from './device.js';
 import { reserve } from './pack.js';
+import { LEAN } from './lean.js';
 const Q = 64, PLAIN = 255, TILES = 254, b8 = v => (v <= 0 ? 0 : v >= 1 ? 255 : v * 255 + .5) | 0;
 /** Colours of shutters and awnings; the first six belong to restored houses. */
 export const PAINT = ['#e9e7df', '#4c9a97', '#2f5f4c', '#2a4560', '#7c4d2b', '#8fb3c4', '#4a3324', '#3c2b21', '#5a4332', '#4b5a4c', '#6b756d', '#8c3029', '#b9a06a', '#55636c', '#cfc3a6', '#3a3c40'].map(h => lin(h));
@@ -41,7 +42,13 @@ export function skinMaterial() {
     s.fragmentShader = `precision highp sampler2DArray; uniform sampler2DArray tA, tB; uniform sampler2D tN; uniform vec3 uPaint[${PAINT.length}]; varying vec2 vS; varying vec3 vP; varying vec4 vT; flat varying vec4 vK;
       float hs(vec3 p) { p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }\n` + s.fragmentShader.replace('#include <map_fragment>', `
       vec3 wall = vT.rgb; float glass = 0., home = 0.; { vec2 dx = dFdx(vS), dy = dFdy(vS), cell = floor(vS + 1e-4); vec3 tint = wall;
-        float h = vP.x * .83 + vP.z * .61, n1 = texture2D(tN, vec2(h, vP.y) * .034).r, n2 = texture2D(tN, vec2(h, vP.y) * .21 + .3).r, st = texture2D(tN, vec2(h * .33, vP.y * .016)).r, W = vT.a;
+        float h = vP.x * .83 + vP.z * .61, n1 = texture2D(tN, vec2(h, vP.y) * .034).r, n2 = texture2D(tN, vec2(h, vP.y) * .21 + .3).r, W = vT.a;
+        #ifdef ${LEAN}
+        float st = n1;
+        #else
+        float st = texture2D(tN, vec2(h * .33, vP.y * .016)).r;
+        #endif
+       
         tint *= 1. + (n1 - .42) * (.25 + .75 * W) + (n2 - .3) * (.12 + .3 * W); tint *= mix(vec3(1.), vec3(.66, .6, .53), smoothstep(.3, .48, st + (n2 - .3) * .25) * W * .8);
         if (vK.x < 250.) { float r = hs(vec3(cell + 3., vK.w + 7.)), L = vK.x + floor(r * vK.y * .9999); home = hs(vec3(cell + 9., vK.w + 1.)); vec3 q = vec3(clamp(vS - cell, .001, .999), L); vec4 A = textureGrad(tA, q, dx, dy); vec2 B = textureGrad(tB, q, dx, dy).rg; glass = B.g; vec3 k = A.rgb * 1.11; vec3 paint = uPaint[int(vK.z + .5)]; paint *= .9 + .25 * hs(vec3(cell, 5.)) ;
           vec3 c = mix(mix(A.rgb * (1. - .25 * W * (1. - smoothstep(.1, .5, n2))), k * tint, A.a), k * paint, B.r); diffuseColor.rgb = mix(c, c * (.8 + home * 1.3) + vec3(.02, .032, .044) * (.3 + home), glass); }
