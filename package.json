@@ -3,6 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "start": "node server/index.js",
+    "online": "node tests/online.mjs",
     "robots": "node tests/robots.mjs 100",
     "handling": "node tests/handling.mjs",
     "play": "node tests/shot.mjs tests/play.mjs"
