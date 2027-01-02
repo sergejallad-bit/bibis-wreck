@@ -49,6 +49,7 @@ Pages from the online server can be installed (Android, iPhone, computers) and s
 
 - `public/sw.js` keeps the files on the device. Every start asks the server for `/files.json` (a fingerprint of every file, made when the server starts) and loads only what changed, so nobody stays on an old version. There is no version number to raise. Files in `public/` are found by themselves.
 - A page that was left open loads the new version when it is looked at again in the menu. The server refuses an old page (`why: 'old'`), which then loads itself again.
+- An installed game can come back with an empty bar on top after it was closed; a tap then asks for the full screen again (`wide()` and below it in `view/main.js`, test: `PHONE=1 W=885 H=357 node tests/shot.mjs tests/bar.mjs`).
 - Never rename `sw.js`: installed games look for it there. Test: `node tests/app.mjs` (a minute).
 
 ### Putting it online
