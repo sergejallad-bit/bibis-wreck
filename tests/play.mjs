@@ -16,5 +16,5 @@ export default async ({ page, shot }) => {
   // win
   await page.evaluate(() => { BW.match.cars.slice(1).forEach(c => { c.hp = .01; c.lastHitBy = 'c0'; c.lastHitT = BW.match.t; c.crit = true; c.last = .01; }); }); await run(4); await page.waitForTimeout(2300); await shot('win'); ok(await page.isVisible('#end') && /Last car/.test(await page.textContent('#etitle')), 'win screen shows'); await page.click('#again'); ok((await st()).mode === 'count', 'play again works');
   for (const q of [0, 2]) { await page.evaluate(q => { BW.quality(q); BW.run(3.4); }, q); await shot('quality' + q); }
-  await page.keyboard.press('p'); await page.click('#quit'); ok(await page.isVisible('#menu'), 'back to the menu');
+  await page.keyboard.press('p'); await page.click('#quit'); await page.click('#leaveit'); ok(await page.isVisible('#menu'), 'back to the menu');
 };

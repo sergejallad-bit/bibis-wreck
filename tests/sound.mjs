@@ -11,9 +11,9 @@ export default async ({ page }) => {
   await page.click('#start'); await run(4); await hear('first round');
   for (let i = 1; i < 4; i++) { await lose(); await page.click('#again'); await run(4); await hear(`lost ${i}, Again`); }
   await lose(); await page.click('#other'); await page.click('[data-car=bus]'); await page.click('#start'); await run(4); await hear('lost, Change car');
-  await lose(); await page.click('#watch'); await hear('watching the rest'); await page.keyboard.press('p'); await hush('paused is silent'); await page.click('#quit'); await page.click('#start'); await run(4); await hear('paused while watching, Change car');
-  await page.keyboard.press('p'); await page.click('#quit'); await page.click('[data-car=taxi]'); await page.click('#start'); await run(4); await hear('paused, Change car');
+  await lose(); await page.click('#watch'); await hear('watching the rest'); await page.keyboard.press('p'); await hush('paused is silent'); await page.click('#quit'); await page.click('#leaveit'); await page.click('#start'); await run(4); await hear('paused while watching, Change car');
+  await page.keyboard.press('p'); await page.click('#quit'); await page.click('#leaveit'); await page.click('[data-car=taxi]'); await page.click('#start'); await run(4); await hear('paused, Change car');
   await page.keyboard.press('p'); await page.click('#resume'); await hear('paused, back to it');
-  await page.keyboard.press('p'); await page.click('#quit'); await page.click('#about'); await run(3); await hear('paused, superpower demo');
+  await page.keyboard.press('p'); await page.click('#quit'); await page.click('#leaveit'); await page.click('#about'); await run(3); await hear('paused, superpower demo');
   await page.keyboard.press('Escape'); await page.click('#start'); await run(4); await page.evaluate(() => EAR.context.suspend()); await page.keyboard.press('c'); await hear('put to sleep by the phone, next key'); await page.keyboard.press('m'); await hush('M is silent'); await lose(); await page.click('#again'); await run(4); await hush('M stays silent in the next round'); await page.keyboard.press('m'); await hear('M brings it back');
 };
