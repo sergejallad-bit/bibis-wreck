@@ -14,7 +14,7 @@ import { clamp, lerp, wrap, hyp } from '../sim/util.js';
 import { wire, lift, stage } from './street.js';
 import { lean, OneStep } from './lean.js';
 import { TOUCH, guess, density, reach, turned, spot, VW, VH, words } from './device.js';
-import { thumbs, taps, setupTouch, setStick } from './touch.js';
+import { thumbs, taps, setupTouch } from './touch.js';
 import { CITY } from '../data/city.js';
 import { buildCity, kerb, lod } from './city.js';
 import { portTick } from './port.js';
@@ -79,7 +79,7 @@ function buildMenu() {
   $('cars').innerHTML = CAR_IDS.map(id => `<button role="radio" aria-checked="${id === pick}" data-car="${id}"><img src="cars/${id}.webp" alt="" width="480" height="270" draggable="false"><span>${CARS[id].name}</span></button>`).join('');
   tell(); $('cars').onclick = e => { const b = e.target.closest('[data-car]'); if (b) choose(b.dataset.car); }; $('cars').querySelector('[aria-checked=true]').scrollIntoView({ block: 'center' });
   $('field').value = field(); $('field').onchange = e => { store.set('field', e.target.value); tellField(); }; tellField();
-  $('sky').value = store.get('sky', ''); $('sky').onchange = e => store.set('sky', e.target.value); for (const s of document.querySelectorAll('.steering select')) s.onchange = e => steering(e.target.value); steering(store.get('steering', 'slider')); $('quality').value = setting; $('quality').onchange = e => { menuT = -1e9; graphics(+e.target.value); }; // whoever chooses by hand is not corrected in the menu
+  $('sky').value = store.get('sky', ''); $('sky').onchange = e => store.set('sky', e.target.value); $('quality').value = setting; $('quality').onchange = e => { menuT = -1e9; graphics(+e.target.value); }; // whoever chooses by hand is not corrected in the menu
   const sheet = (b, s, ok) => { $(b).onclick = () => { $(s).hidden = false; $(ok).focus(); }; $(ok).onclick = () => { $(s).hidden = true; }; }; sheet('how', 'brief', 'gotit'); sheet('gear', 'setup', 'setok');
   $('start').onclick = start; $('about').onclick = startDemo; $('demoback').onclick = toMenu; $('demogo').onclick = start; $('again').onclick = () => (online ? toMenu() : start()); $('resume').onclick = () => pause(false); for (const b of ['quit', 'other']) $(b).onclick = toMenu; $('watch').onclick = () => { $('end').hidden = true; mode = 'watch'; callT = 0; $('call').classList.remove('on'); watch(match.byId[me.endBy]); };
   $('tv').addEventListener('pointerdown', e => { const b = e.target.closest('[data-go],[data-see]'); e.preventDefault(); e.stopPropagation(); if (b) b.dataset.go ? hop(+b.dataset.go) : watch(match.byId[b.dataset.see]); });
@@ -103,8 +103,6 @@ function catchUp() {
 }
 /** How good the line to the server is, in one small word. */
 let lineT = 0; function line() { const L = lobby.link, e = $('line'); e.hidden = !online; if (!online) return; const bad = L.state !== 'on' || match?.frozen, ms = Math.round(L.ping || 0); put('line', bad ? 'bad' : ms > 180 ? 's' + ms : 'g' + ms, v => { e.className = bad ? 'bad' : ms > 180 ? 'slow' : ''; e.textContent = bad ? 'Waiting for the connection…' : ms ? ms + ' ms' : ''; void v; }); }
-/** Phones: 'slider' (and pedals) or 'circle'. Both lists, in the settings and in the pause, show the same. */
-function steering(v) { store.set('steering', v); setStick(v === 'circle'); for (const s of document.querySelectorAll('.steering select')) s.value = v; $('howto').textContent = v === 'circle' ? 'Left thumb does it all: up drives, down brakes and reverses, sideways steers. Right thumb drifts. Tap the yellow ring for the superpower.' : 'Left thumb steers, right thumb drives. Tap the yellow ring for the superpower.'; }
 function pause(p) { if (online && mode !== 'menu') { if (!$('end').hidden) return; $('pause').hidden = !p; keys.clear(); return; } if (p && $('end').hidden && (mode === 'play' || mode === 'watch' || mode === 'count')) { pausedFrom = mode; mode = 'pause'; $('pause').hidden = false; snd.quiet(true); } else if (!p && mode === 'pause') { mode = pausedFrom; $('pause').hidden = true; snd.quiet(false); if (match.over && me.dead) finish(false); } }
 let count = 0, pausedFrom = 'play';
 
@@ -161,7 +159,7 @@ if (TOUCH) {
 function wide() { if (!TOUCH || document.fullscreenElement) return; try { document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })?.then(() => screen.orientation?.lock?.('landscape')).catch(() => {}); } catch { /* not allowed here */ } }
 function readInput() {
   const k = (...a) => a.some(c => keys.has(c)), i = { throttle: (k('KeyW', 'ArrowUp') ? 1 : 0) - (k('KeyS', 'ArrowDown') ? 1 : 0), steer: (k('KeyD', 'ArrowRight') ? 1 : 0) - (k('KeyA', 'ArrowLeft') ? 1 : 0), hand: k('Space') ? 1 : 0, power: k('ShiftLeft', 'ShiftRight', 'KeyF') ? 1 : 0, boost: k('KeyE') ? 1 : 0, hack: k('KeyG') ? 1 : 0, reset: k('KeyR') ? 1 : 0 };
-  const g = navigator.getGamepads && [...navigator.getGamepads()].find(Boolean); if (g) { const B = n => (g.buttons[n] ? g.buttons[n].value : 0), x = g.axes[0] || 0; if (Math.abs(x) > .12) i.steer = Math.sign(x) * Math.pow((Math.abs(x) - .12) / .88, 1.5); const t = B(7) - B(6); if (Math.abs(t) > .05) i.throttle = t; if (B(0) || B(5)) i.hand = 1; if (B(2) || B(1)) i.power = 1; if (B(3)) i.boost = 1; if (B(8)) i.reset = 1; if (B(12)) i.hack = 1; } if (TOUCH) { const t = thumbs; if (t.steer) i.steer = t.steer; if (t.go) i.throttle = t.go; if (t.gas || t.brake) i.throttle = t.brake ? -1 : 1; for (const [a, b] of [['hand', 'drift'], ['power', 'power'], ['boost', 'boost'], ['reset', 'reset'], ['hack', 'hack']]) if (t[b] || taps.delete(b)) i[a] = 1; if (t.keep && !t.brake) i.throttle = 1; if (t.drift) i.steer = Math.sign(i.steer) * Math.sqrt(Math.abs(i.steer)); /* a slide starts as sharply as with a key */ } return i;
+  const g = navigator.getGamepads && [...navigator.getGamepads()].find(Boolean); if (g) { const B = n => (g.buttons[n] ? g.buttons[n].value : 0), x = g.axes[0] || 0; if (Math.abs(x) > .12) i.steer = Math.sign(x) * Math.pow((Math.abs(x) - .12) / .88, 1.5); const t = B(7) - B(6); if (Math.abs(t) > .05) i.throttle = t; if (B(0) || B(5)) i.hand = 1; if (B(2) || B(1)) i.power = 1; if (B(3)) i.boost = 1; if (B(8)) i.reset = 1; if (B(12)) i.hack = 1; } if (TOUCH) { const t = thumbs; if (t.steer) i.steer = t.steer; if (t.gas || t.brake) i.throttle = t.brake ? -1 : 1; for (const [a, b] of [['hand', 'drift'], ['power', 'power'], ['boost', 'boost'], ['reset', 'reset'], ['hack', 'hack']]) if (t[b] || taps.delete(b)) i[a] = 1; if (t.keep && !t.brake) i.throttle = 1; if (t.drift) i.steer = Math.sign(i.steer) * Math.sqrt(Math.abs(i.steer)); /* a slide starts as sharply as with a key */ } return i;
 }
 
 // ---------- what the match reports, shown and heard ----------

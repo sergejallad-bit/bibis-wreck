@@ -1,7 +1,7 @@
 // A phone in a browser with real fingers: PHONE=1 node tests/shot.mjs tests/phone.mjs (add W=400 H=870 to hold it upright with the rotation lock on).
 export default async ({ page, shot }) => {
   let bad = 0; const ok = (n, v) => { console.log(v ? 'ok  ' : 'FAIL', n); if (!v) bad++; }, up = !!process.env.H && +process.env.H > +process.env.W, tag = up ? 'up_' : '';
-  const cdp = await page.context().newCDPSession(page), W = await page.evaluate(() => innerWidth), VH = await page.evaluate(() => Math.min(innerWidth, innerHeight));
+  const cdp = await page.context().newCDPSession(page), W = await page.evaluate(() => innerWidth);
   const fingers = new Map(), send = type => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: [...fingers].map(([id, [x, y]]) => up ? { id, x: W - y, y: x } : { id, x, y }) }); // x, y as the driver sees them
   const put = async (id, x, y) => { const t = fingers.has(id) ? 'touchMove' : 'touchStart'; fingers.set(id, [x, y]); await send(t); await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))); }, lift = id => { fingers.delete(id); return send('touchEnd'); };
   const mid = s => page.evaluate(s => { const r = document.querySelector(s).getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2; return innerHeight > innerWidth ? [y, innerWidth - x] : [x, y]; }, s);
@@ -18,19 +18,6 @@ export default async ({ page, shot }) => {
   await put(1, ...gas); await put(1, ...drift); ok('from gas to drift keeps the gas', (await th()).keep === 1); await lift(1); await page.waitForTimeout(500); await put(1, ...drift); ok('drift alone does not', !(await th()).keep); await lift(1); await put(1, ...gas); await lift(1); await put(1, ...drift); ok('a quick hop from gas keeps it', (await th()).keep === 1); await lift(1);
   await page.evaluate(() => { BW.me.charge = 1; }); await put(3, ...ring); ok('the ring answers', (await th()).power === 1); await lift(3); await page.evaluate(() => BW.run(.1)); ok('the superpower fires', await page.evaluate(() => !!BW.me.active));
   await page.evaluate(() => { BW.me.tokens = 5; BW.run(.2); }); const f = await mid('#boost'); await put(4, ...f); ok('fill now answers', (await th()).boost === 1); await lift(4);
-  // The one-finger circle, chosen in the pause.
-  { const P = await mid('[data-tap=pause]'); await put(6, ...P); await lift(6); await page.selectOption('#pause .steering select', 'circle'); await shot(tag + 'phone_pause_circle'); await page.click('#resume');
-    ok('the circle is on, in the settings too', await page.evaluate(() => document.querySelector('#setup .steering select').value === 'circle' && localStorage.getItem('bw-steering') === 'circle' && !document.querySelector('[data-pedal=gas]').offsetWidth && !document.querySelector('[data-pedal=brake]').offsetWidth));
-    ok('the circle and its buttons fit', await fits('#wheel, [data-pedal=drift], #power'));
-    const go = () => page.evaluate(() => { const c = BW.me, x = c.b.x, z = c.b.z, h = c.b.h; BW.run(.8); return { f: (c.b.x - x) * Math.cos(h) + (c.b.z - z) * Math.sin(h), turn: Math.atan2(Math.sin(c.b.h - h), Math.cos(c.b.h - h)) }; });
-    const fresh = () => page.evaluate(() => { BW.start('fancy', 7); BW.run(3.2); for (const c of BW.match.cars) if (c !== BW.me) c.b.stun = 99; }); await fresh();
-    await put(7, 130, 300); t = await th(); ok('a resting thumb does nothing', !t.go && !t.steer); await put(7, 130, 250); t = await th(); ok('up is gas, straight on', t.go === 1 && !t.steer); let m = await go(); ok(`drives forward (${m.f.toFixed(1)} m)`, m.f > 2 && Math.abs(m.turn) < .05);
-    await put(7, 148, 245); t = await th(); ok(`a small move is a small turn (${t.steer.toFixed(2)})`, t.go === 1 && t.steer > .02 && t.steer < .15); await shot(tag + 'phone_circle'); await put(7, 192, 300); t = await th(); ok('straight right turns fully and keeps the gas', t.go === 1 && t.steer === 1); m = await go(); ok('turns right', m.turn > .1);
-    await put(7, 220, 200); await put(7, 130, 250); t = await th(); ok('back from too far, still on the gas', t.go > .9);
-    await lift(7); t = await th(); ok('letting go stops all', !t.go && !t.steer); await fresh();
-    let blip = 0; await put(7, 130, 300); for (let y = 304; y < 360; y += 4) { await put(7, 130, y); blip = Math.max(blip, (await th()).go); } t = await th(); ok('straight down is reverse, without a push of gas on the way', t.go === -1 && !t.steer && !blip); m = await go(); ok(`drives backward (${m.f.toFixed(1)} m)`, m.f < -1);
-    await put(7, 100, 352); t = await th(); ok('reverse turns too', t.go < -.9 && t.steer < -.1); const D = await mid('[data-pedal=drift]'); await put(8, ...D); t = await th(); ok('drift with the other thumb', t.drift === 1 && t.go < 0); await shot(tag + 'phone_circle_back'); await lift(8); await lift(7);
-    await put(7, 130, VH - 40); await put(7, 130, VH - 8); ok('reverse also fits near the bottom edge', (await th()).go < -.9); await lift(7); }
   const P = await mid('[data-tap=pause]'); await put(5, ...P); await lift(5); ok('pause opens and fits', await fits('#pause>div')); await shot(tag + 'phone_pause');
   if (bad) process.exitCode = 1;
 };
