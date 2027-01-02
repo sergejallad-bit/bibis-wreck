@@ -26,7 +26,7 @@ export const CARS = {
     cooldown: 14, duration: 3, bars: { Speed: 3, Armour: 3, Agility: 3, Punch: 2 },
   },
   bus: {
-    name: 'Khatt Arb3a w Noss', mass: 4200, hl: 3.95, hw: 1.16, ht: 2.9, base: 5.2,
+    name: 'Eja el Autocar', mass: 4200, hl: 3.95, hw: 1.16, ht: 2.9, base: 5.2,
     accel: 11.5, top: 23.5, brake: 18, grip: 12.5, steer: .66, armor: 1.66, nose: 1.1,
     power: 'smoke', powerName: 'Black Exhaust', powerText: 'For 5 seconds you leave a wall of black smoke. Drivers inside it see nothing and their engines choke.',
     cooldown: 18, duration: 5, bars: { Speed: 1, Armour: 5, Agility: 1, Punch: 4 },
@@ -38,7 +38,7 @@ export const CARS = {
     cooldown: 18, duration: 1, bars: { Speed: 2, Armour: 5, Agility: 1, Punch: 4 },
   },
   tow: {
-    name: 'Ejja el Winch!', mass: 2700, hl: 3.25, hw: 1.06, ht: 2.4, base: 3.8,
+    name: 'Wossil el Winch!', mass: 2700, hl: 3.25, hw: 1.06, ht: 2.4, base: 3.8,
     accel: 14, top: 27.5, brake: 21, grip: 13.5, steer: .56, armor: 1.84, nose: 1.13,
     power: 'hook', powerName: 'Msaktak!', powerText: 'Hooks the nearest car, drags it for 5 seconds, then slings it away. Swing it into a wall for extra damage.',
     cooldown: 18, duration: 5, bars: { Speed: 3, Armour: 5, Agility: 3, Punch: 5 },
@@ -50,7 +50,7 @@ export const CARS = {
     cooldown: 19, duration: 2.5, bars: { Speed: 2, Armour: 3, Agility: 1, Punch: 5 },
   },
   scooter: {
-    name: 'Ana 3al Tari2', mass: 620, hl: 1.2, hw: .45, ht: 2.05, base: 1.9, bike: true,
+    name: 'Ana Wsolet', mass: 620, hl: 1.2, hw: .45, ht: 2.05, base: 1.9, bike: true,
     accel: 22, top: 37, brake: 28, grip: 20, steer: .6, armor: .68, nose: 1.3,
     power: 'order', powerName: 'Wosel el Delivery!', powerText: 'Throws five boiling hot orders at the nearest cars. Whoever gets one flies, and nobody gets a refund.',
     cooldown: 17, duration: 1.6, bars: { Speed: 5, Armour: 1, Agility: 5, Punch: 3 },

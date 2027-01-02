@@ -53,6 +53,6 @@ export function label(kind, green) {
   const [c, g] = canvas(512, 512), L = (s, x, y, t, col, a = 'center', f = 'Lalezar, Tahoma, Arial') => { g.font = `900 ${s}px ${f}`; g.textAlign = a; g.textBaseline = 'middle'; g.fillStyle = col; g.fillText(t, x, y); }; g.clearRect(0, 0, 512, 512);
   const pot = (x, y, s) => { g.save(); g.translate(x, y); g.scale(s, s); g.fillStyle = '#ffb02e'; g.beginPath(); g.arc(0, 0, 50, 0, Math.PI); g.fill(); g.fillRect(-64, -12, 128, 14); g.strokeStyle = '#fff6e0'; g.lineWidth = 9; g.lineCap = 'round'; for (const q of [-26, 0, 26]) { g.beginPath(); g.moveTo(q, -24); g.bezierCurveTo(q + 18, -42, q - 18, -52, q, -74); g.stroke(); } g.restore(); };
   if (kind === 'back') { pot(256, 128, 1.05); L(150, 256, 258, 'سخن', '#fff6e0'); L(92, 256, 358, 'SEKHEN', '#ffb02e'); L(50, 256, 428, 'byousal bered', '#fff6e0'); L(34, 256, 480, 'N° 84', '#d6efe2'); }
-  else { L(122, 256, 130, 'SEKHEN', '#ffb02e'); L(74, 256, 226, 'عالطريق', '#fff6e0'); L(44, 256, 296, 'men se3a w noss', '#fff6e0'); pot(256, 428, .9); }
+  else { L(122, 256, 130, 'SEKHEN', '#ffb02e'); L(74, 256, 226, 'أنا وصلت', '#fff6e0'); L(44, 256, 296, 'men se3a w noss', '#fff6e0'); pot(256, 428, .9); }
   void green; return tex(c, true, false);
 }
