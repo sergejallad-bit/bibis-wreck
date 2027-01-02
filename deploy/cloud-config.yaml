@@ -7,7 +7,7 @@ write_files:
   - path: /etc/systemd/system/bibis-wreck.service
     content: |
       [Unit]
-      Description=Bring the newest BiBis Wreck online
+      Description=Bring the newest Beirut Wreck online
       After=network-online.target docker.service
       Wants=network-online.target
       [Service]
@@ -16,7 +16,7 @@ write_files:
   - path: /etc/systemd/system/bibis-wreck.timer
     content: |
       [Unit]
-      Description=Look for a new BiBis Wreck every five minutes
+      Description=Look for a new Beirut Wreck every five minutes
       [Timer]
       OnBootSec=1min
       OnUnitInactiveSec=5min

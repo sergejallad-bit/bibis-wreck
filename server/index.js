@@ -6,7 +6,7 @@ import { readInputs } from '../public/src/net/wire.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../public');
 const TYPES = { '.js': 'text/javascript; charset=utf-8', '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.webp': 'image/webp', '.txt': 'text/plain; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg' };
-const HEAD = '<meta name="bibis-online" content="1">\n<meta property="og:title" content="BiBis Wreck"><meta property="og:description" content="Somebody wants to wreck your car in Gemmayzeh. Open the link, pick a car and drive."><meta name="robots" content="noindex">\n</head>';
+const HEAD = '<meta name="bibis-online" content="1">\n<meta property="og:title" content="Beirut Wreck"><meta property="og:description" content="Somebody wants to wreck your car in Gemmayzeh. Open the link, pick a car and drive."><meta name="robots" content="noindex">\n</head>';
 
 /** opts: port, host, maxRooms, proxy (true when another program in front passes on who is calling). */
 export async function serve({ port = 8080, host = '0.0.0.0', maxRooms = 12, proxy = false, quiet = false } = {}) {
@@ -48,7 +48,7 @@ export async function serve({ port = 8080, host = '0.0.0.0', maxRooms = 12, prox
   const tick = setInterval(() => { const t = performance.now(); for (const o of rooms.values()) try { o.run(t); } catch (e) { console.error('room stopped', e); for (const p of o.online) { no(p.ws, 'broken'); p.ws.room = null; } rooms.delete(o.code); } }, 4);
   const slow = setInterval(() => { opened.clear(); for (const [k, o] of rooms) { o.sweep(); if (o.dead) { rooms.delete(k); log('room closed', rooms.size); } } }, 60e3);
   const beat = setInterval(() => { for (const w of wss.clients) { if (!w.alive || (!w.room && Date.now() - w.born > 20 * 60e3)) { w.terminate(); continue; } w.alive = false; w.ping(); } }, 12e3);
-  await new Promise((ok, no) => srv.once('error', no).listen(port, host, ok)); log('BiBis Wreck is open on port', srv.address().port);
+  await new Promise((ok, no) => srv.once('error', no).listen(port, host, ok)); log('Beirut Wreck is open on port', srv.address().port);
   return { port: srv.address().port, rooms, close: () => { clearInterval(tick); clearInterval(slow); clearInterval(beat); for (const w of wss.clients) w.terminate(); return new Promise(r => srv.close(r)); } };
 }
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
