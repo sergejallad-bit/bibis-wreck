@@ -77,7 +77,7 @@ function build() {
     return ((A[k] * (1 - u) + A[k + 1] * u) * (1 - v) + (A[k + w] * (1 - u) + A[k + w + 1] * u) * v) * K;
   };
   /** Free room on one level: bridges that meet at the same height count as one surface, and so does the street where they touch it. */
-  const room = (A, x, z, y, smooth) => { const g = () => (smooth ? grid(A, x, z) : nearest(A, x, z)); if (y === LOW) return g(); const q = W.deckAt(x, z, 1.3, y); if (!q) return g(); const h = q.y, n = hits; let m = -9; if (Math.abs(T(x, z) - h) < .7) m = g(); else if (y > h + DECK.wall + .2) m = nearest(house, x, z); for (let i = 0; i < n; i++) { const e = HIT[i]; if (Math.abs(e.y - h) < .7) m = Math.max(m, Math.min(e.d.w - Math.abs(e.lat), e.end)); } return m; };
+  const room = (A, x, z, y, smooth) => { const g = () => (smooth ? grid(A, x, z) : nearest(A, x, z)); if (y === LOW) return g(); const q = W.deckAt(x, z, 1.3, y); if (!q) return g(); const h = q.y, n = hits; let m = -9; if (Math.abs(T(x, z) - h) < .7) m = g(); else if (y > (q.d.under ? Math.max(h, T(x, z)) : h) + DECK.wall + .2) /* jumping over the parapet */ m = nearest(house, x, z); for (let i = 0; i < n; i++) { const e = HIT[i]; if (Math.abs(e.y - h) < .7) m = Math.max(m, Math.min(e.d.w - Math.abs(e.lat), e.end)); } return m; };
   /** Room around a point: distance to the nearest wall at that level, negative inside it. */
   W.dist = (x, z, y = LOW) => room(sdf, x, z, y, true);
   /** Same, but only houses and garden walls: a flying car clears the highway median. */
