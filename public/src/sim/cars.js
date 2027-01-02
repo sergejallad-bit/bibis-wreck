@@ -32,7 +32,7 @@ export const CARS = {
     cooldown: 16, duration: 3, bars: { Speed: 4, Armour: 2, Agility: 4, Punch: 3 },
   },
   van: {
-    name: '3al Zewye, Ma3lem', mass: 1900, hl: 2.4, hw: .87, ht: 1.97, base: 2.6,
+    name: '3al Zewye, M3allem', mass: 1900, hl: 2.4, hw: .87, ht: 1.97, base: 2.6,
     accel: 15, top: 28, brake: 24, grip: 14, steer: .6, armor: 1.25, nose: 1.15,
     power: 'stop', powerName: 'Nazzelne Hon!', powerText: 'Somebody waved, so you stop dead. For 3 seconds whoever runs into you takes the damage and a flight.',
     cooldown: 14, duration: 3, bars: { Speed: 3, Armour: 3, Agility: 3, Punch: 2 },
