@@ -8,7 +8,7 @@ import { makeBrain, DRIVERS, aiInput } from './ai.js';
 
 export const DT = 1 / 60;
 export const RULES = { rain: .87, // grip on a wet road
-  dmg: .34, wall: .22, maxHit: 48, wreckStays: 22, lastLegs: 34, burnDown: 1.25, desperate: 1.35, resetWait: 4, closing: 420, tokensPerWreck: 5, coinCount: 38, coinBack: 14, repairTime: 4, repairHeal: 60, repairWait: 14, priceStart: 3, priceStep: 2, boostPrice: 3, order: 6, nosee: 8, spin: 10, hackFrom: 45, hackTo: 85, hackWarn: 2, hackReach: 11, creditTime: 7, aiVsHuman: .8 };
+  dmg: .34, wall: .22, maxHit: 48, wreckStays: 22, lastLegs: 34, burnDown: 1.25, desperate: 1.35, resetWait: 4, closing: 420, tokensPerWreck: 5, coinGap: 62, coinBack: 20, repairTime: 4, repairHeal: 60, repairWait: 14, priceStart: 3, priceStep: 2, boostPrice: 3, order: 6, nosee: 8, spin: 10, hackFrom: 45, hackTo: 85, hackWarn: 2, hackReach: 11, creditTime: 7, aiVsHuman: .8 };
 
 /** opts: {seed, players:[{car, human?, name?, color}]} */
 export function createMatch(opts) {
@@ -16,7 +16,7 @@ export function createMatch(opts) {
   // Everybody starts in the same part of town: one place at random, then the places around it.
   const mid = L.spawns[Math.floor(R() * order.length)], far = i => hyp(L.spawns[i].x - mid.x, (L.spawns[i].z - mid.z) * 1.6); order.sort((a, b) => far(a) - far(b)); order.length = Math.min(order.length, opts.players.length + 4);
   for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
-  const m = { t: 0, R, grip: opts.rain ? RULES.rain : 1, cars: [], parked: [], byId: {}, coins: [], events: [], clouds: [], melons: [], orders: [], over: false, winner: null, shops: SHOPS.map(s => ({ ...s, user: null, ready: 0, progress: 0 })), props: L.props.map(p => ({ ...p, g: W.at(p.x, p.z), alive: true })) };
+  const m = { t: 0, R, grip: opts.rain ? RULES.rain : 1, cars: [], parked: [], byId: {}, coins: [], coinT: 1, events: [], clouds: [], melons: [], orders: [], over: false, winner: null, shops: SHOPS.map(s => ({ ...s, user: null, ready: 0, progress: 0 })), props: L.props.map(p => ({ ...p, g: W.at(p.x, p.z), alive: true })) };
   let bot = Math.floor(R() * DRIVERS.length);
   opts.players.forEach((p, i) => {
     const spec = CARS[p.car], s = L.spawns[order[i % order.length]], brain = p.human ? null : makeBrain(bot++);
@@ -25,16 +25,20 @@ export function createMatch(opts) {
     m.cars.push(c); m.byId[c.id] = c;
   });
   L.parked.forEach((p, i) => { const c = { id: 'p' + i, parked: true, spec: PARKED, v: p.v, b: makeBody(PARKED, p.x, p.z, p.h, W.at(p.x, p.z)), hp: 60, dead: false, zones: { front: 0, rear: 0, left: 0, right: 0 } }; c.rest = true; m.parked.push(c); m.byId[c.id] = c; });
-  L.coins.forEach(([x, z, y, ramp, g]) => m.coins.push({ x, z, y, g: g ?? W.at(x, z), ramp, air: ramp >= 0, on: ramp >= 0, at: 0, n: ramp >= 0 ? 2 : 1 }));
-  for (let i = 0; i < RULES.coinCount; i++) lightCoin(m);
+  L.coins.forEach(([x, z, y, ramp, g]) => m.coins.push({ x, z, y, g: g ?? W.at(x, z), up: g != null, ramp, air: ramp >= 0, on: ramp >= 0, at: 0, n: ramp >= 0 ? 2 : 1 }));
+  lightCoins(m, true);
   m.hack = { state: 'wait', at: RULES.hackFrom + R() * (RULES.hackTo - RULES.hackFrom), x: 0, z: 0, g: 0, mx: 0, mz: 0, by: null, until: 0, caught: [] };
   m.price = c => RULES.priceStart + c.repairs * RULES.priceStep;
   m.alive = () => m.cars.filter(c => !c.dead);
   m.step = inputs => step(m, inputs || {});
   return m;
 }
-/** Bolts light up where the cars are, so that there is always something to look for nearby. */
-function lightCoin(m) { const off = m.coins.filter(c => !c.on && !c.drop && !c.air), A = m.cars.filter(c => !c.dead); if (!off.length) return; const c = A.length ? m.R.pick(A).b : null, near = c ? off.filter(k => { const d = hyp(k.x - c.x, k.z - c.z); return d > 25 && d < 190; }) : off; m.R.pick(near.length ? near : off).on = true; }
+/** Bolts light up all over the map, never two close together: any hiding place may be next that has no lit or freshly emptied one nearby. A new one never appears in front of a car. */
+function lightCoins(m, start) {
+  const on = m.coins.filter(c => (c.on || c.at) && !c.drop), A = m.cars.filter(c => !c.dead), off = m.coins.filter(c => !c.on && !c.drop && !c.at && !c.air && (start || A.every(q => hyp(c.x - q.b.x, c.z - q.b.z) > 25)));
+  for (let i = off.length - 1; i > 0; i--) { const j = Math.floor(m.R() * (i + 1)); [off[i], off[j]] = [off[j], off[i]]; }
+  for (const k of off) if (on.every(c => hyp(c.x - k.x, c.z - k.z) > RULES.coinGap || c.up !== k.up || Math.abs(c.g - k.g) > 2.5)) { k.on = true; on.push(k); }
+}
 /** g: how high the road is where it happened. */
 const emit = (m, type, d) => m.events.push({ type, t: m.t, g: (d.a || d.id) && m.byId[d.a || d.id] ? m.byId[d.a || d.id].b.g : 0, ...d });
 const level = (a, b, k = 2.5) => Math.abs(a.g - b.g) < k; // on the same road, not above or below it
@@ -267,7 +271,8 @@ c.blind = Math.max(0, c.blind - DT); for (const k of m.clouds) if (k.by !== c.id
       k.on = false; c.tokens += k.n; emit(m, 'coin', { id: c.id, g: k.g, x: k.x, z: k.z, y: k.y, n: k.n, air: k.air }); if (!k.drop) k.at = m.t + (k.air ? 20 : RULES.coinBack);
     }
   }
-  for (const k of m.coins) if (k.at && k.at < m.t) { k.at = 0; if (k.air) k.on = true; else lightCoin(m); }
+  for (const k of m.coins) if (k.at && k.at < m.t) { k.at = 0; if (k.air) k.on = true; }
+  if (m.t > m.coinT) { m.coinT = m.t + 1; lightCoins(m); }
   m.coins = m.coins.filter(k => k.on || !k.drop);
   for (const s of m.shops) shop(m, s);
   hack(m);

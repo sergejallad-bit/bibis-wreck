@@ -40,9 +40,9 @@ function think(m, c) {
   else if (H.state === 'out' && c.hp > 30 && hyp(H.x - b.x, H.z - b.z) < 130 + w.greed * 130 && !(t && hyp(t.b.x - b.x, t.b.z - b.z) < 13)) { br.mode = 'coin'; br.goal = [H.x, H.z, H.g]; }
   else {
     let coin = null, cd = 1e9;
-    for (const k of m.coins) if (k.on && !k.air) { const d = hyp(k.x - b.x, k.z - b.z) + (Math.abs(k.g - b.g) > 2.5 ? 70 : 0); /* on the other level: a long way round */ if (d < cd) { cd = d; coin = k; } }
+    for (const k of m.coins) if (k.on && !k.air && !(k === br.skip && m.t < br.skipT)) { const d = hyp(k.x - b.x, k.z - b.z) + (Math.abs(k.g - b.g) > 2.5 ? 70 : 0); /* on the other level: a long way round */ if (d < cd) { cd = d; coin = k; } }
     const hungry = c.hp < 60 && c.tokens < price, td = t ? hyp(t.b.x - b.x, t.b.z - b.z) : 1e9;
-    if (coin && cd < (hungry ? (c.crit ? 45 : 90) : 10 + w.greed * 24) && td > (hungry ? 0 : 16)) { br.mode = 'coin'; br.goal = [coin.x, coin.z, coin.g]; }
+    if (coin && !m.closed /* bolts buy nothing any more: find each other */ && cd < (hungry ? (c.crit ? 45 : 90) : 10 + w.greed * 24) && td > (hungry ? 0 : 16)) { if (br.coin !== coin || br.mode !== 'coin') { br.coin = coin; br.coinT = m.t; } else if (m.t - br.coinT > 12) { br.skip = coin; br.skipT = m.t + 30; } /* some places are too narrow for some cars: give up, hunt */ br.mode = 'coin'; br.goal = [coin.x, coin.z, coin.g]; }
     else if (t) { br.mode = 'hunt'; const lead = clamp(td / 32, 0, 1.1); br.goal = [t.b.x + t.b.vx * lead, t.b.z + t.b.vz * lead, t.b.g]; if (W.dist(br.goal[0], br.goal[1], t.b.g + .5) < 1) br.goal = [t.b.x, t.b.z, t.b.g]; }
   }
   if (br.goal) { br.path = W.path(b.x, b.z, br.goal[0], br.goal[1], m.blockers, b.g + .5, br.goal[2] == null ? null : br.goal[2] + .5); br.pi = 0; }

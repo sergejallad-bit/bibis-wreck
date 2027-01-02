@@ -127,6 +127,13 @@ function build() {
     return -1;
   };
   W.reachable = (x, z) => { const k = Math.floor((z - z0) / NAV) * nw + Math.floor((x - x0) / NAV); return cost[k] > 0; };
+  /** Metres by road from the nearest of many places [x, z, height] to anywhere: a function of x, z, height. */
+  W.flood = list => {
+    const D = new Float32Array(NN).fill(1e9), B = [], put = (k, v) => { if (v < D[k]) { D[k] = v; (B[v | 0] ??= []).push(k); } }; for (const [x, z, y] of list) { const k = nodeOf(x, z, y + .5); if (k >= 0) put(k, 0); }
+    for (let i = 0; i < B.length; i++) for (let j = 0; B[i] && j < B[i].length; j++) { const c = B[i][j], v = D[c]; if ((v | 0) !== i) continue; const L = links.get(c); if (L) for (const q of L) put(q, v + hyp(PX(q) - PX(c), PZ(q) - PZ(c))); if (c >= NG) continue;
+      for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const q = c + b * nw + a; if ((a || b) && cost[q] && !(a && b && (!cost[c + a] || !cost[c + b * nw]))) put(q, v + NAV * (a && b ? 1.414 : 1)); } }
+    return (x, z, y) => { const k = nodeOf(x, z, y + .5); return k < 0 ? 1e9 : D[k]; };
+  };
   const heapK = new Int32Array(NN * 4), heapF = new Float64Array(NN * 4);
   const extra = new Float32Array(NN);
   /** blockers: [[x, z], ...] cars standing in the way; the path avoids them when it can. */
@@ -223,6 +230,14 @@ export function layout() {
   guard = 0; const want = coins.length + 26 * K;
   while (coins.length < want && guard++ < TRY * 3) { const x = W.x0 + R() * W.w * CELL, z = W.z0 + R() * W.h * CELL, d = W.dist(x, z); if (d < .75 || d > 1.05) continue; const n = W.normal(x, z); if (W.dist(x + n[0] * 4, z + n[1] * 4) > 1.7 && W.reachable(x + n[0] * 1.4, z + n[1] * 1.4) && far(x, z, 15) && clearOf(x, z) && W.nearShop(x, z) > 9 && !onHwy(x, z)) put(x, z); }
   W.decks.forEach(d => { for (const [f, o] of [[.3, -1], [.45, 1], [.62, -1]]) { const i = Math.round(f * d.count); if (d.C[i] < DECK.low) continue; const [x, z] = d.side(i, o * (d.w - 1)); coins.push([x, z, 1, -1, d.Y[i]]); } });
+  // No street and no bridge without a bolt: where the next hiding place is far away, one more behind something that stands there, or at the very edge of the road.
+  { const spots = coins.map(c => [c[0], c[1], c[4] ?? W.at(c[0], c[1])]), near = (x, z, y, r) => spots.some(s => Math.abs(s[2] - y) < 4 && hyp(s[0] - x, s[1] - z) < r && W.clear(x, z, s[0], s[1], .5, y)), more = (x, z, y, deck) => { spots.push([x, z, y]); coins.push(deck ? [x, z, 1, -1, y] : [x, z, 1, -1]); };
+    const ok = (a, b) => { const n = W.normal(a, b); return W.dist(a, b) > .7 && W.dist(a, b) < 1.5 && W.reachable(a + n[0] * 1.6, b + n[1] * 1.6) && clearOf(a, b) && W.nearShop(a, b) > 9 && W.clear(...W.open(a, b), a, b, .5) /* or computer drivers look for it behind the wrong wall */ && !W.deckIn(a, b, 1, -DECK.low, 2.5) && spots.every(s => hyp(s[0] - a, s[1] - b) > 15); };
+    let e = 1; for (const r of CITY.roads) for (let i = 1, s = 6; i < r.p.length; i++) { const [ax, az] = r.p[i - 1], [bx, bz] = r.p[i], l = hyp(bx - ax, bz - az), ux = (bx - ax) / l, uz = (bz - az) / l; for (; s < l; s += 12) { const x = ax + ux * s, z = az + uz * s; if (!W.reachable(x, z) || near(x, z, W.at(x, z), 45)) continue;
+      let at = null; for (const [hx, hz, hr] of hide) { if (hyp(hx - x, hz - z) > 30) continue; const n = W.normal(hx, hz); for (const q of [1, -1]) { const a = hx - n[1] * q * hr - n[0] * .25, b = hz + n[0] * q * hr - n[1] * .25; if (!at && ok(a, b) && W.clear(x, z, a, b, .5)) at = [a, b]; } if (at) break; }
+      e = -e; for (const q of [e, -e]) { let t = 0; while (!at && t < 16 && W.dist(x - uz * q * t, z + ux * q * t) > .95) t += .1; if (!at && t > 1 && ok(x - uz * q * t, z + ux * q * t)) at = [x - uz * q * t, z + ux * q * t]; }
+      if (at) more(at[0], at[1], W.at(at[0], at[1])); } s -= l; }
+    for (const d of W.decks) for (let i = 12; i < d.count - 8; i += 12) { const y = d.Y[i]; if (Math.abs(d.C[i]) < DECK.low || near(d.X[i], d.Z[i], y + .5, 45)) continue; e = -e; for (const q of [e, -e]) { const [x, z] = d.side(i, q * (d.w - 1)), v = W.dist(x, z, y + .5); if (v > .7 && v < 1.5) { more(x, z, y, true); break; } } } }
   // Starting places: spread out, each pointing down its street.
   const spawns = []; guard = 0;
   while (spawns.length < 110 && guard++ < TRY) {
