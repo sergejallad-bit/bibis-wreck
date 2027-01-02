@@ -66,7 +66,7 @@ Fastest (-1), Light (0), Balanced (1) and Rich (2), stored as `bw-q2`. `guess()`
 
 ## Tests
 
-`node tests/roads.mjs` looks for walls, trees, narrow places and dead ends on every street and bridge; `node tests/drive.mjs taxi` (or `bus 0 2` for half of it) drives every street both ways. `node tests/shot.mjs tests/drawn.mjs` compares the picture with the collisions: walls, fences and houses drawn where cars can drive (three harmless places are left: two bridge posts and a sign). Run all three after every change to the map, the houses or the port. `node tests/decks.mjs` drives every bridge and underpass both ways. `node tests/shot.mjs tests/watch.mjs` loses on purpose and watches the rest. `node tests/shot.mjs tests/sky.mjs` starts every sky. `node tests/shot.mjs tests/sound.mjs` listens after losing, pausing and changing the car.
+`node tests/roads.mjs` looks for walls, trees, narrow places and dead ends on every street and bridge; `node tests/drive.mjs taxi` (or `bus 0 2` for half of it) drives every street both ways. `node tests/shot.mjs tests/drawn.mjs` compares the picture with the collisions: walls, fences and houses drawn where cars can drive (three harmless places are left: two bridge posts and a sign). Run all three after every change to the map, the houses or the port. `node tests/decks.mjs` drives every bridge and underpass both ways. `node tests/shot.mjs tests/watch.mjs` loses on purpose and watches the rest. `node tests/shot.mjs tests/sky.mjs` starts every sky. `node tests/shot.mjs tests/sound.mjs` listens after losing, pausing and changing the car. `PHONE=1 W=435 H=200 node tests/shot.mjs tests/black.mjs` puts broken pixels into the picture and checks that they do not turn it black (`view/solid.js`).
 
 
     npm install
