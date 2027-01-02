@@ -10,5 +10,8 @@
   "devDependencies": {
     "playwright-core": "^1.0.0",
     "three": "0.180.0"
+  },
+  "dependencies": {
+    "ws": "^8.23.4"
   }
 }
