@@ -28,6 +28,7 @@ import * as snd from './audio.js';
 import { createMirror } from '../net/mirror.js';
 import { setupLobby } from './lobby.js';
 import { APP } from './install.js';
+import { guard, setupBack } from './back.js';
 
 const $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const store = { get(k, d) { try { return localStorage.getItem('bw-' + k) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('bw-' + k, v); } catch { /* private window */ } } };
@@ -82,21 +83,21 @@ function buildMenu() {
   $('field').value = field(); $('field').onchange = e => { store.set('field', e.target.value); tellField(); }; tellField();
   $('sky').value = store.get('sky', ''); $('sky').onchange = e => store.set('sky', e.target.value); $('quality').value = setting; $('quality').onchange = e => { menuT = -1e9; graphics(+e.target.value); }; // whoever chooses by hand is not corrected in the menu
   const sheet = (b, s, ok) => { $(b).onclick = () => { $(s).hidden = false; $(ok).focus(); }; $(ok).onclick = () => { $(s).hidden = true; }; }; sheet('how', 'brief', 'gotit'); sheet('gear', 'setup', 'setok');
-  $('start').onclick = start; $('about').onclick = startDemo; $('demoback').onclick = toMenu; $('demogo').onclick = start; $('again').onclick = () => (online ? toMenu() : start()); $('resume').onclick = () => pause(false); for (const b of ['quit', 'other']) $(b).onclick = toMenu; $('watch').onclick = () => { $('end').hidden = true; mode = 'watch'; callT = 0; $('call').classList.remove('on'); watch(match.byId[me.endBy]); };
+  $('start').onclick = start; $('about').onclick = startDemo; $('demoback').onclick = toMenu; $('demogo').onclick = start; $('again').onclick = () => (online ? toMenu() : start()); $('resume').onclick = () => pause(false); $('quit').onclick = askLeave; $('stay').onclick = () => { wide(); stay(); }; for (const b of ['leaveit', 'other']) $(b).onclick = toMenu; setupBack(goBack); $('watch').onclick = () => { $('end').hidden = true; mode = 'watch'; callT = 0; $('call').classList.remove('on'); watch(match.byId[me.endBy]); };
   $('tv').addEventListener('pointerdown', e => { const b = e.target.closest('[data-go],[data-see]'); e.preventDefault(); e.stopPropagation(); if (b) b.dataset.go ? hop(+b.dataset.go) : watch(match.byId[b.dataset.see]); });
 }
 const tell = () => { const c = CARS[pick]; $('about').innerHTML = `${ICON[c.power]}<b>${c.powerName}</b><i>▶</i>`; };
 function choose(id) { pick = id; tell(); store.set('car', id); lobby.car?.(id); for (const b of $('cars').children) { const on = b.dataset.car === id; b.setAttribute('aria-checked', on); if (on) b.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } setShowcase(); }
 function setShowcase() { if (showcase) showcase.dispose(); showcase = new CarView(pick, 0); scene.add(showcase.root); }
-function toMenu() { snd.stopAll(); leaveRound(); mode = 'menu'; for (const s of ['pause', 'end', 'hud', 'demobar', 'brief', 'setup']) $(s).hidden = true; $('labels').innerHTML = ''; $('menu').hidden = false; newMatch(true); }
+function toMenu() { guard(false); snd.stopAll(); leaveRound(); mode = 'menu'; for (const s of ['pause', 'exit', 'end', 'hud', 'demobar', 'brief', 'setup']) $(s).hidden = true; $('labels').innerHTML = ''; $('menu').hidden = false; newMatch(true); }
 function start() { wide(); leaveRound(); stageSet(); newMatch(false); mode = 'count'; count = 3.2; }
-function stageSet() { letGo?.(); for (const k in tried) delete tried[k]; steady = false; fpsT = fpsN = 0; if (tooSlow) { tooSlow = false; graphics(Math.max(-1, setting - 1)); } snd.startAudio(); snd.stopAll(); for (const s of ['pause', 'end', 'menu', 'demobar', 'brief', 'setup']) $(s).hidden = true; $('hud').hidden = false; document.activeElement?.blur?.(); }
+function stageSet() { letGo?.(); for (const k in tried) delete tried[k]; steady = false; fpsT = fpsN = 0; if (tooSlow) { tooSlow = false; graphics(Math.max(-1, setting - 1)); } snd.startAudio(); snd.stopAll(); for (const s of ['pause', 'exit', 'end', 'menu', 'demobar', 'brief', 'setup']) $(s).hidden = true; $('hud').hidden = false; document.activeElement?.blur?.(); guard(true); }
 /** The server says: go. Or: this is what you missed. */
 function startOnline(q) {
-  const back = online && match?.seed === q.seed; stageSet(); online = true; const m = createMirror(q, lobby.link.steer); m.seed = q.seed; lobby.link.match = m; newMatch(false, 0, null, m, q.mood); if (q.now) catchUp(); line(); $('again').textContent = 'Back to the room'; $('other').hidden = true; $('ptitle').textContent = 'The round goes on'; $('ptext').textContent = 'Your friends are not waiting for you.';
+  const back = online && match?.seed === q.seed; stageSet(); online = true; const m = createMirror(q, lobby.link.steer); m.seed = q.seed; lobby.link.match = m; newMatch(false, 0, null, m, q.mood); if (q.now) catchUp(); line(); $('again').textContent = 'Back to the room'; $('quit').textContent = 'Back to the room'; $('other').hidden = true; $('ptitle').textContent = 'The round goes on'; $('ptext').textContent = 'Your friends are not waiting for you.';
   count = -m.tick / 63; mode = me.dead ? 'watch' : m.tick > 0 ? 'play' : 'count'; if (mode === 'play' && !back) call('Yalla!', `You took over a car in the middle of the round`, 2.4);
 }
-function leaveRound() { if (!online) return; online = false; if (lobby.link) lobby.link.match = null; line(); $('again').textContent = 'Again'; $('other').hidden = false; $('ptitle').textContent = 'Fenjen 2ahwe'; $('ptext').textContent = 'The neighbours are discussing your driving.'; }
+function leaveRound() { if (!online) return; online = false; if (lobby.link) lobby.link.match = null; line(); $('again').textContent = 'Again'; $('quit').textContent = 'Main menu'; $('other').hidden = false; $('ptitle').textContent = 'Fenjen 2ahwe'; $('ptext').textContent = 'The neighbours are discussing your driving.'; }
 /** Dents, lost wheels and broken chairs from before you came. */
 function catchUp() {
   for (const c of match.cars) { const v = views.get(c.id); if (c.gone) { v.root.visible = false; continue; } const Z = c.zones, L = c.spec.hl, H = c.spec.hw; for (const [z, x, y, dx, dy] of [['front', L, .2, -1, 0], ['rear', -L, -.2, 1, 0], ['left', .3, -H, 0, 1], ['right', -.3, H, 0, -1]]) if (Z[z] > 6) v.dent(x, y, dx, dy, Math.min(26, Z[z] * .6), Z); v.loosen(Z); for (const k of v.shed(Z)) v.detach(k); c.wheels.forEach((w, i) => { if (w <= 0) v.loseWheel(i); }); v.settle(); if (c.crit) v.char(.9); if (c.dead) v.burn(); }
@@ -105,6 +106,21 @@ function catchUp() {
 /** How good the line to the server is, in one small word. */
 let lineT = 0; function line() { const L = lobby.link, e = $('line'); e.hidden = !online; if (!online) return; const bad = L.state !== 'on' || match?.frozen, ms = Math.round(L.ping || 0); put('line', bad ? 'bad' : ms > 180 ? 's' + ms : 'g' + ms, v => { e.className = bad ? 'bad' : ms > 180 ? 'slow' : ''; e.textContent = bad ? 'Waiting for the connection…' : ms ? ms + ' ms' : ''; void v; }); }
 function pause(p) { if (online && mode !== 'menu') { if (!$('end').hidden) return; $('pause').hidden = !p; keys.clear(); return; } if (p && $('end').hidden && (mode === 'play' || mode === 'watch' || mode === 'count')) { pausedFrom = mode; mode = 'pause'; $('pause').hidden = false; snd.quiet(true); } else if (!p && mode === 'pause') { mode = pausedFrom; $('pause').hidden = true; snd.quiet(false); if (match.over && me.dead) finish(false); } }
+/** Every way out of a running round comes through here first. */
+function askLeave() {
+  if (mode === 'menu' || mode === 'demo' || !$('end').hidden || !$('exit').hidden) return; pause(true); $('pause').hidden = true;
+  $('exittext').textContent = online ? (me.dead ? "The round goes on, but you'll miss the rest of it. You go back to the room and wait for the next one." : 'The round goes on without you, and a computer driver takes your wheel. You go back to the room, and can jump back in while your car still runs.')
+    : me.dead ? "You'll miss the rest of this round and go back to the menu, where you can pick another car." : "You'll lose your progress and go back to the menu, where you can pick another car.";
+  $('exit').hidden = false; $('stay').focus();
+}
+function stay() { $('exit').hidden = true; pause(false); }
+/** The Back button of the phone or the browser. */
+function goBack() { if (mode === 'demo' || !$('end').hidden) toMenu(); else if (!$('exit').hidden) stay(); else askLeave(); }
+const away = () => !$('pause').hidden || !$('exit').hidden;
+// closing or loading the page again in the middle of a drive: the browser asks, in its own words
+addEventListener('beforeunload', e => { if (mode !== 'menu' && mode !== 'demo' && !me.dead && $('end').hidden && !window.bwRenew) e.preventDefault(); });
+// on a phone in full screen, the first Back only leaves the full screen
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && !document.hidden) askLeave(); });
 let count = 0, pausedFrom = 'play';
 
 // ---------- live demonstration of a superpower, played by the real rules ----------
@@ -123,7 +139,7 @@ const DEMO = {
   melons: { say: [ring(19), [1.6, '2. Wait until somebody is behind you. Press Shift.'], [2.6, '3. Giant watermelons roll out. Each one sends somebody flying.'], [5.4, 'Careful: they stay for 13 seconds, and after a moment they are slippery for you too.']], at: [[-17, 8, 0], [-27, 5, 0]], cars: ['taxi', 'fancy'], back: true, drive: t => ({ throttle: .6, steer: Math.sin(t * 2) * .2 }), end: 8.5 },
 };
 let demoT = 0, demoStep = -1; const HW = CITY.roads.filter(r => r.c === 'highway' && r.w > 7).sort((a, b) => b.p.length - a.p.length)[0].p; // the long straight past the old railway station
-function startDemo() { wide(); snd.startAudio(); $('menu').hidden = true; $('hud').hidden = true; $('demobar').hidden = false; $('demoname').textContent = CARS[pick].powerName; mode = 'demo'; demoLoop(); $('demogo').focus(); }
+function startDemo() { wide(); snd.startAudio(); $('menu').hidden = true; $('hud').hidden = true; $('demobar').hidden = false; $('demoname').textContent = CARS[pick].powerName; mode = 'demo'; guard(true); demoLoop(); $('demogo').focus(); }
 function demoLoop() {
   const D = DEMO[CARS[pick].power], a = HW[14], q = HW[15], l = hyp(q[0] - a[0], q[1] - a[1]), u = [(q[0] - a[0]) / l, (q[1] - a[1]) / l], h = Math.atan2(u[1], u[0]), put = (c, d, side, dh) => { side -= 8; Object.assign(c.b, { x: a[0] + u[0] * (d + 20) - u[1] * side, z: a[1] + u[1] * (d + 20) + u[0] * side, h: h + dh, vx: 0, vz: 0, w: 0 }); c.b.g = W.at(c.b.x, c.b.z); views.get(c.id).prev = snap(c.b); };
   newMatch(false, 5, [{ car: pick, human: true, name: 'You', color: 0 }, ...D.cars.map((car, i) => ({ car, color: i + 1 }))]); put(me, 0, D.side || 8, 0); D.at.forEach((p, i) => put(match.cars[i + 1], ...p)); me.charge = .8; for (const c of match.cars) if (c.brain) { c.charge = 0; const v = D.still ? 0 : 7; c.b.vx = Math.cos(c.b.h) * v; c.b.vz = Math.sin(c.b.h) * v; c.brain.target = 'c0'; } cam.h = h; cam.snap = true; focus = me; demoT = 0; demoStep = -1;
@@ -146,7 +162,7 @@ const snap = b => ({ x: b.x, z: b.z, h: b.h, y: b.y, g: b.g, roll: b.roll, pitch
 
 // ---------- controls ----------
 addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; if (mode === 'menu') { for (const s of ['brief', 'setup', 'add']) if (!$(s).hidden) { if (e.code === 'Escape') $(s).hidden = true; return; } if (e.code === 'Enter' && !$('start').disabled && !lobby.open && e.target.tagName !== 'BUTTON' && e.target.tagName !== 'SELECT') $('start').click(); if (/^Arrow/.test(e.code) && e.target.tagName !== 'SELECT') { e.preventDefault(); const i = CAR_IDS.indexOf(pick) + (/Right|Down/.test(e.code) ? 1 : -1); choose(CAR_IDS[(i + CAR_IDS.length) % CAR_IDS.length]); } return; }
-  if (mode === 'demo') { if (e.code === 'Escape') toMenu(); return; } if (/^(Arrow|Space)/.test(e.code)) e.preventDefault(); if (e.repeat) return; if (mode === 'watch' && $('end').hidden && $('pause').hidden) { const d = /^(ArrowRight|KeyD|Space)$/.test(e.code) ? 1 : /^(ArrowLeft|KeyA)$/.test(e.code) ? -1 : 0; if (d) { hop(d); return; } } keys.add(e.code); if (e.code === 'KeyP' || e.code === 'Escape') pause(online ? $('pause').hidden : mode !== 'pause'); if (e.code === 'KeyM') call(snd.toggleMute() ? 'Sound off' : 'Sound on', '', .8); if (e.code === 'KeyC') camMode = (camMode + 1) % 3; if (e.code === 'KeyH') snd.horn(1); });
+  if (mode === 'demo') { if (e.code === 'Escape') toMenu(); return; } if (/^(Arrow|Space)/.test(e.code)) e.preventDefault(); if (e.repeat) return; if (mode === 'watch' && $('end').hidden && !away()) { const d = /^(ArrowRight|KeyD|Space)$/.test(e.code) ? 1 : /^(ArrowLeft|KeyA)$/.test(e.code) ? -1 : 0; if (d) { hop(d); return; } } keys.add(e.code); if (e.code === 'KeyP' || e.code === 'Escape') !$('exit').hidden ? stay() : pause(online ? $('pause').hidden : mode !== 'pause'); if (e.code === 'KeyM') call(snd.toggleMute() ? 'Sound off' : 'Sound on', '', .8); if (e.code === 'KeyC') camMode = (camMode + 1) % 3; if (e.code === 'KeyH') snd.horn(1); });
 addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => { keys.clear(); letGo?.(); if (!manual && !online) pause(true); }); document.addEventListener('visibilitychange', () => { if (online) { if (document.hidden) asleep = performance.now(); else { keys.clear(); lobby.link.wake(); if (performance.now() - asleep > 2500) lobby.link.say({ k: 'sync' }); } return; } if (document.hidden && !manual) pause(true); }); let asleep = 0;
 if (TOUCH) {
   document.documentElement.classList.add('touch'); $('boost').textContent = 'Fill now, 3 bolts'; $('brief').querySelector('dl').innerHTML = words($('brief').querySelector('dl').innerHTML); addEventListener('contextmenu', e => e.preventDefault());
@@ -235,15 +251,15 @@ function popTokens() { const t = $('tokens'); t.classList.remove('pop'); void t.
 function rumble(v) { const g = navigator.getGamepads && [...navigator.getGamepads()].find(Boolean); g?.vibrationActuator?.playEffect?.('dual-rumble', { duration: 120 + v * 8, strongMagnitude: Math.min(1, v / 18), weakMagnitude: .4 }).catch?.(() => {}); if (TOUCH && v > 6) navigator.vibrate?.(Math.min(70, v * 3)); }
 $('view').addEventListener('webglcontextlost', e => { e.preventDefault(); store.set('q2', 0); $('failtext').textContent = 'The graphics ran out of memory. Reload the page: it will start on the light setting.'; $('fail').hidden = false; });
 function finish(win) {
-  if (mode === 'menu' || mode === 'demo' || !$('end').hidden || (win && me.dead)) return; if (mode === 'pause') { mode = pausedFrom; $('pause').hidden = true; snd.quiet(false); } snd.fanfare(win); const order = [...match.cars].sort((a, b) => (a.dead ? a.place : 0) - (b.dead ? b.place : 0)), n = match.alive().length;
+  if (mode === 'menu' || mode === 'demo' || !$('end').hidden || (win && me.dead)) return; if (mode === 'pause') { mode = pausedFrom; snd.quiet(false); } $('pause').hidden = $('exit').hidden = true; snd.fanfare(win); const order = [...match.cars].sort((a, b) => (a.dead ? a.place : 0) - (b.dead ? b.place : 0)), n = match.alive().length;
   $('etitle').textContent = win ? 'Last car running!' : `Wrecked in place ${me.place}`; $('etext').textContent = win ? 'The neighbourhood is proud, and would like you to leave.' : match.over && match.winner !== me.id ? `${match.byId[match.winner].name} is the last car running.` : phone.hit ? 'Abou Tosli7: "El kafele ma btechmol el hack."' : 'Ticket on your burning car: "Parked over the line." Fine: everything you have.';
-  $('board').innerHTML = '<tr><th>Place<th>Driver<th>Wrecks<th>Damage</tr>' + order.map(c => `<tr class="${c === me ? 'me' : ''}"><td>${c.dead ? c.place : win ? 1 : 'running'}<td>${esc(c.name)}<td>${c.wrecks}<td>${Math.round(c.dealt)}</tr>`).join(''); $('watch').hidden = win || n < 2 || match.over; if (!$('pause').hidden) $('pause').hidden = true; $('end').hidden = false; $('again').focus();
+  $('board').innerHTML = '<tr><th>Place<th>Driver<th>Wrecks<th>Damage</tr>' + order.map(c => `<tr class="${c === me ? 'me' : ''}"><td>${c.dead ? c.place : win ? 1 : 'running'}<td>${esc(c.name)}<td>${c.wrecks}<td>${Math.round(c.dealt)}</tr>`).join(''); $('watch').hidden = win || n < 2 || match.over; $('end').hidden = false; $('again').focus();
 }
 
 // ---------- frame ----------
 function stepSim() {
   for (const c of match.cars) views.get(c.id).prev = snap(c.b); for (const c of match.parked) if (!c.rest && parkedViews.has(c.id)) parkedViews.get(c.id).prev = snap(c.b);
-  let inp; if (mode === 'demo') { inp = demoInput(); demoT += DT; } else if (auto) inp = aiInput(match, me, DT); else inp = mode === 'play' && !me.dead && !(online && !$('pause').hidden) ? readInput() : { throttle: 0, steer: 0, hand: 1 }; const evs = match.step({ [me.id]: inp }); for (const e of evs) { stage.y = (e.g || 0) + .8; on[e.type]?.(e); }
+  let inp; if (mode === 'demo') { inp = demoInput(); demoT += DT; } else if (auto) inp = aiInput(match, me, DT); else inp = mode === 'play' && !me.dead && !(online && away()) ? readInput() : { throttle: 0, steer: 0, hand: 1 }; const evs = match.step({ [me.id]: inp }); for (const e of evs) { stage.y = (e.g || 0) + .8; on[e.type]?.(e); }
 }
 function blend(c, v, a) { const p = v.prev, b = c.b; const X = lerp(p.x, b.x, a), Z = lerp(p.z, b.z, a); let Y = lerp(p.y + p.g, b.y + b.g, a); const g = W.at(X, Z, Y + .4); if (Y < g || (b.y < .02 && p.y < .02 && Y - g < .4)) Y = g; return { ...b, x: X, z: Z, y: Y - g, g, Y, h: p.h + wrap(b.h - p.h) * a, roll: p.roll + wrap(b.roll - p.roll) * a, pitch: lerp(p.pitch, b.pitch, a) }; }
 function frame(t) { if (manual) return; requestAnimationFrame(frame); if (TOUCH && t - last < (steady ? 28 : 12)) return; /* fast phone screens: 60 a second is smooth, and keeps it cool */ const real = (t - last) / 1000 || 0, dt = Math.min(.1, real); last = t; adapt(real); advance(dt); if (stale) resize(); render(); } // a new size wipes the picture, so it always comes just before the drawing, never after

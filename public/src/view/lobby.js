@@ -1,6 +1,7 @@
 // Playing online: finding an open room or making one, sending its link, and waiting together. Only there when the page comes from the online
 // server (server/index.js), which says so in the page itself.
 import { connect } from '../net/link.js';
+import { address } from './back.js';
 import { CARS } from '../sim/cars.js';
 import { VERSION, renew, setupInstall } from './install.js';
 
@@ -14,17 +15,17 @@ export function setupLobby(api) {
   const code0 = new URLSearchParams(location.search).get('r') || '', P = { link: null, open: false, room: null }; let code = code0, note = '', title = '', busy = false, tabNow = 'rooms', open = api.store.get('open', '0') === '1', list = null, listed = false, sure = 0, drawn = '', who = api.store.get('who', '');
   if (!who) api.store.set('who', who = [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(16).padStart(2, '0')).join(''));
   let old = false; if (!ONLINE) return P; setupInstall(() => api.idle() && !P.room && !busy && document.activeElement?.tagName !== 'INPUT'); $('friends').hidden = false; $('nick').value = api.store.get('nick', ''); const url = () => location.origin + location.pathname + '?r=' + code;
-  const address = c => { try { history.replaceState(null, '', c ? '?r=' + c : location.pathname); } catch { /* a page inside another page */ } };
+  const mark = c => address(c ? '?r=' + c : location.pathname);
   const link = () => (P.link ??= connect(location.origin.replace(/^http/, 'ws') + '/play', {
-    in(q) { busy = listed = false; note = ''; code = q.code; tab.set('room-' + code, q.token); address(code); }, room(q) { P.room = q; draw(); }, start: q => api.start(q), state() { api.line(); draw(); },
-    look(q) { title = q.name; draw(); }, rooms(q) { list = q.list; rows(); }, bye(q) { out(q.why); }, error(q) { if (q.why === 'old') { const c = code; old = true; renew(() => address(c)).then(y => { if (!y) out('old'); }); return; } out(q.why); }, done() { draw(); } }));
-  function out(why) { busy = false; note = WHY[why] || WHY.lost; P.room = null; if (why === 'closed' || why === 'kicked' || listed) { code = ''; address(''); } listed = false; P.show(true); api.gone(); }
+    in(q) { busy = listed = false; note = ''; code = q.code; tab.set('room-' + code, q.token); mark(code); }, room(q) { P.room = q; draw(); }, start: q => api.start(q), state() { api.line(); draw(); },
+    look(q) { title = q.name; draw(); }, rooms(q) { list = q.list; rows(); }, bye(q) { out(q.why); }, error(q) { if (q.why === 'old') { const c = code; old = true; renew(() => mark(c)).then(y => { if (!y) out('old'); }); return; } out(q.why); }, done() { draw(); } }));
+  function out(why) { busy = false; note = WHY[why] || WHY.lost; P.room = null; if (why === 'closed' || why === 'kicked' || listed) { code = ''; mark(''); } listed = false; P.show(true); api.gone(); }
   P.show = on => { P.open = on; $('room').hidden = !on; $('menu').classList.toggle('inroom', on); $('start').hidden = $('friends').hidden = on; draw(); ask(); };
   /** The list of open rooms stays fresh while somebody looks at it. */
   function ask() { if (!P.open || old || P.room || code || busy || tabNow !== 'rooms' || document.hidden) return; const L = link(); if (L.state === 'on') L.say({ k: 'rooms' }); else if (L.state === 'off') L.enter({ k: 'rooms', v: VERSION }); }
   setInterval(ask, 3000);
   P.car = id => { if (P.room) P.link.say({ k: 'car', car: id }); };
-  P.leave = () => { P.link?.leave(); P.link = P.room = null; code = ''; title = ''; note = ''; list = null; address(''); P.show(false); };
+  P.leave = () => { P.link?.leave(); P.link = P.room = null; code = ''; title = ''; note = ''; list = null; mark(''); P.show(false); };
   function enter(c = code) { const name = $('nick').value.trim(); if (busy) return; if (!name) { note = 'The others need to know who wrecked them: type a name.'; draw(); $('nick').focus(); return; } api.store.set('nick', name); api.audio(); listed = !!c && !code; code = c; busy = true; note = ''; draw(); link().enter({ k: 'join', v: VERSION, code, name, who, room: $('rname').value, open, car: api.pick(), sky: api.sky(), token: code ? tab.get('room-' + code) : '' }); }
   function rows() {
     const find = $('search').value.trim().toLowerCase(), L = (list || []).filter(r => r.name.toLowerCase().includes(find)).sort((a, b) => (a.people >= a.most) - (b.people >= b.most) || a.play - b.play || b.people - a.people);
