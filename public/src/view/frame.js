@@ -46,8 +46,8 @@ export class Frame {
 }
 /** The true shape of whatever was hit, seen from the damaged car, so that metal folds around corners and bumpers. */
 export function obstacle(c, e, d, match, W) {
-  const co = Math.cos(c.b.h), si = Math.sin(c.b.h); if (e.cause === 'wall') return (x, y, z, s) => { const X = x - d[0] * s, Z = z - d[1] * s; return -W.distSolid(c.b.x + X * co - Z * si, c.b.z + X * si + Z * co, c.b.g + .5) + .02; };
+  const B = e.p ? { x: e.p[0], z: e.p[1], h: e.p[2], g: e.p[3] } : c.b, co = Math.cos(B.h), si = Math.sin(B.h); /* online the crash is told a moment later, with the places it happened at */ if (e.cause === 'wall') return (x, y, z, s) => { const X = x - d[0] * s, Z = z - d[1] * s; return -W.distSolid(B.x + X * co - Z * si, B.z + X * si + Z * co, B.g + .5) + .02; };
   if (e.cause === 'pole') { const R = .16; return (x, y, z, s) => { const X = x - e.l[0] - d[0] * (s - R), Z = z - e.l[1] - d[1] * (s - R), a = X * d[0] + Z * d[1], b = X * d[1] - Z * d[0]; return Math.abs(b) < R + .1 && a > -R ? Math.max(0, R * 1.5 - Math.abs(b) * .5 - a) : 0; }; }
-  const o = e.by && match.byId[e.by]; if (e.cause !== 'ram' || !o) return undefined; const gx = o.b.x - c.b.x, gz = o.b.z - c.b.z, ox = gx * co + gz * si, oz = -gx * si + gz * co, h = o.b.h - c.b.h, a = Math.cos(h), n = Math.sin(h), { hl, hw, ht } = o.spec, u = d[0] * a + d[1] * n, w = -d[0] * n + d[1] * a;
+  const o = e.by && match.byId[e.by]; if (e.cause !== 'ram' || !o) return undefined; const O = e.q ? { x: e.q[0], z: e.q[1], h: e.q[2] } : o.b, gx = O.x - B.x, gz = O.z - B.z, ox = gx * co + gz * si, oz = -gx * si + gz * co, h = O.h - B.h, a = Math.cos(h), n = Math.sin(h), { hl, hw, ht } = o.spec, u = d[0] * a + d[1] * n, w = -d[0] * n + d[1] * a;
   return (x, y, z, s) => { if (y > ht) return 0; const X = x - ox - d[0] * s, Z = z - oz - d[1] * s, p = X * a + Z * n, q = -X * n + Z * a, L = hl - .22 * (q / hw) ** 4; if (Math.abs(p) > L || Math.abs(q) > hw) return 0; const tu = Math.abs(u) > .05 ? (Math.sign(u) * L - p) / u : 9, tw = Math.abs(w) > .05 ? (Math.sign(w) * hw - q) / w : 9; return Math.min(tu, tw); };
 }

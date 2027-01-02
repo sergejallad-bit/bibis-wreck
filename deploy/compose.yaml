@@ -1,0 +1,14 @@
+# The game and, in front of it, Caddy, which gets and renews the https certificate by itself.
+services:
+  game:
+    build: { context: .., dockerfile: deploy/Dockerfile }
+    restart: unless-stopped
+    environment: { BEHIND_PROXY: "1", MAX_ROOMS: "12" }
+  web:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    command: caddy reverse-proxy --from ${ADDRESS:?set ADDRESS in deploy/.env} --to game:8080
+    ports: ["80:80", "443:443"]
+    volumes: [certificates:/data]
+volumes:
+  certificates:

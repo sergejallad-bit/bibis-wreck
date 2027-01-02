@@ -130,6 +130,40 @@ function reset(m, c) {
   emit(m, 'reset', { id: c.id });
 }
 
+/** How a car answers to its driver, with everything that is broken on it. Online, every browser runs this too, to guess ahead. */
+export function handle(m, c, inp) {
+  if (c.dead) c.b.tractionMul = .45; if (c.active === 'stop') inp = { ...inp, throttle: 0, hand: 1 };
+  const top = c.active === 'spin' && !c.dead; if (top) { // a spinning top: the stick says where it travels, the car just turns
+    const t = c.brain && m.byId[c.brain.target], robot = c.brain || c.far, turn = t && !t.dead ? clamp(wrap(Math.atan2(t.b.z - c.b.z, t.b.x - c.b.x) - c.dir) * 3, -1, 1) : robot ? 0 : inp.steer, go = robot ? 1 : inp.throttle; c.dir = wrap(c.dir + turn * 2.6 * DT);
+    if (!c.b.air && !c.b.roof) { const v = go > .1 ? 15 : go < -.1 ? 3 : 9, k = Math.min(1, DT * 5); c.b.vx += (Math.cos(c.dir) * v - c.b.vx) * k; c.b.vz += (Math.sin(c.dir) * v - c.b.vz) * k; c.b.w = c.turn * 11; c.b.stun = Math.max(c.b.stun, .05); } inp = { throttle: 0, steer: 0, hand: 1, power: inp.power }; }
+  c.throttle = inp.throttle; c.hand = inp.hand; c.steerIn = inp.steer;
+  // A battered car is slower and pulls towards its missing wheel, but it always drives.
+  const hurt = (1 - Math.min(.16, c.zones.front * .0016)) * (1 - c.lost * .07) * (c.crit ? .9 : 1) * (c.broken.radiator ? .9 : 1), pull = (c.broken.steering || 0) * .05 + ((c.wheels[1] <= 0) - (c.wheels[0] <= 0)) * .07 + ((c.wheels[3] <= 0) - (c.wheels[2] <= 0)) * .03; if (!c.dead) c.b.tractionMul = (1 - c.lost * .1) * m.grip;
+  if (pull && speed(c.b) > 2) inp = { ...inp, steer: clamp(inp.steer + pull, -1, 1) };
+  const land = drive(c.b, inp, DT, (c.hookedBy ? .3 : c.blind > 0 ? .55 : 1) * (c.broken.gearbox ? .8 : 1) * hurt * (c.active === 'smoke' || c.active === 'nosee' ? 1.5 : c.active === 'hook' ? 1.3 : 1), hurt * (c.active === 'smoke' ? 1.2 : c.active === 'nosee' ? 1.12 : 1), W); if (top && !c.b.air) c.b.slip = 7; return land;
+}
+/** What a crash does to the two cars besides the push: a moment without control, and a flight for the lighter or the surprised one. */
+export function knock(a, b, h) {
+  const pa = Math.max(0, h.va), pb = Math.max(0, h.vb), sh = pa + pb > .5 ? pa / (pa + pb) : .5, tm = a.spec.mass + b.spec.mass;
+  if (h.v > 5) { a.b.stun = Math.max(a.b.stun, a.dead ? 0 : .08 + h.v * .010 * (1 - sh) * 2); b.b.stun = Math.max(b.b.stun, .08 + h.v * .010 * sh * 2); }
+  // Big hits throw the lighter or the surprised car into the air.
+  for (const [me, ot, l, mine, sg] of [[a, b, h.la, sh, -1], [b, a, h.lb, 1 - sh, 1]]) {
+    const kick = (h.v - 13) * (ot.spec.mass / tm) * (1.5 - mine); if (kick <= 0 || me.b.y > .4) continue;
+    const [fx, fz] = fwd(me.b), side = (-fz * h.nx + fx * h.nz) * sg, along = (fx * h.nx + fz * h.nz) * sg;
+    me.b.vy += Math.min(8.5, kick * .62); me.b.y = Math.max(me.b.y, .03); me.b.vr += side * Math.min(9, kick * .72) * (1.6 / (me.spec.ht * .5 + .6)); me.b.vp += along * Math.min(2.2, kick * .16);
+  }
+}
+/** One moment of the tow truck's chain. */
+export function tug(c, o) {
+  const [fx, fz] = fwd(c.b);
+  const ax = c.b.x - fx * c.spec.hl, az = c.b.z - fz * c.spec.hl; let dx = o.b.x - ax, dz = o.b.z - az; const d = hyp(dx, dz) || 1; dx /= d; dz /= d;
+  c.rope = Math.max(4, c.rope - DT * 7);
+  if (d > c.rope) { // a stiff rope: pull both ends, mostly the victim
+    const rel = (o.b.vx - c.b.vx) * dx + (o.b.vz - c.b.vz) * dz, pull = Math.min(26, (d - c.rope) * 9 + Math.max(0, rel)) , tm = o.b.invM + c.b.invM, a = o.b.invM / tm, k = c.b.invM / tm;
+    o.b.vx -= dx * pull * a * .5; o.b.vz -= dz * pull * a * .5; c.b.vx += dx * pull * k * .18; c.b.vz += dz * pull * k * .18; o.b.stun = Math.max(o.b.stun, .12); const v = speed(o.b); if (v > 26) { o.b.vx *= 26 / v; o.b.vz *= 26 / v; }
+  }
+}
+
 function powers(m, c) {
   const [fx, fz] = fwd(c.b), tail = c.spec.hl + 1.2, firm = c.active === 'stop' && m.t < c.until ? .06 : c.active === 'nosee' ? .1 : 1; if (c.spec.power === 'stop' || c.spec.power === 'nosee') { c.b.invM = firm / c.spec.mass; c.b.invI = firm * 12 / (c.spec.mass * 1.25 * 4 * (c.spec.hl ** 2 + c.spec.hw ** 2)); if (firm < .1 && !c.b.air) { c.b.vx *= .7; c.b.vz *= .7; c.b.w *= .7; } }
   if (c.active === 'smoke' && m.t > c.nextDrop) { c.nextDrop = m.t + .16; const k = { x: c.b.x - fx * tail, z: c.b.z - fz * tail, g: c.b.g, r: 4, end: m.t + 6, by: c.id }; m.clouds.push(k); emit(m, 'cloud', { x: k.x, z: k.z, g: k.g }); }
@@ -148,18 +182,14 @@ function powers(m, c) {
   if (c.active === 'hook') {
     const o = m.byId[c.hooked];
     if (!o || o.dead) release(m, c);
-    else {
-      const ax = c.b.x - fx * c.spec.hl, az = c.b.z - fz * c.spec.hl; let dx = o.b.x - ax, dz = o.b.z - az; const d = hyp(dx, dz) || 1; dx /= d; dz /= d;
-      c.rope = Math.max(4, c.rope - DT * 7);
-      if (d > c.rope) { // a stiff rope: pull both ends, mostly the victim
-        const rel = (o.b.vx - c.b.vx) * dx + (o.b.vz - c.b.vz) * dz, pull = Math.min(26, (d - c.rope) * 9 + Math.max(0, rel)) , tm = o.b.invM + c.b.invM, a = o.b.invM / tm, k = c.b.invM / tm;
-        o.b.vx -= dx * pull * a * .5; o.b.vz -= dz * pull * a * .5; c.b.vx += dx * pull * k * .18; c.b.vz += dz * pull * k * .18; o.b.stun = Math.max(o.b.stun, .12); const v = speed(o.b); if (v > 26) { o.b.vx *= 26 / v; o.b.vz *= 26 / v; }
-      }
-    }
+    else tug(c, o);
   }
   if (c.active === 'spin' && m.t > c.until && m.t < c.until + .9 && Math.abs(wrap(c.b.h - c.dir)) > .25) return; // one more turn, until the nose points where it is going
   if (c.active && m.t > c.until) { if (c.active === 'spin') { const v = Math.max(speed(c.b), 15); c.b.h = c.dir; c.b.w = 0; c.b.stun = 0; if (!c.b.air) { c.b.vx = Math.cos(c.dir) * v; c.b.vz = Math.sin(c.dir) * v; } } const was = c.active, o = was === 'hook' && m.byId[c.hooked]; release(m, c); if (o && !o.dead) { const v = speed(o.b); o.flungT = -9; fling(m, o, v > 3 ? o.b.vx : -fx, v > 3 ? o.b.vz : -fz, 17, 8); emit(m, 'sling', { id: o.id, by: c.id }); damage(m, o, 6, c, null, null, [0, 0], 'sling'); } emit(m, 'powerEnd', { id: c.id, power: was }); }
 }
+
+/** The street furniture a car could touch soon. Looked up again after every 15 metres, because there are more than a thousand pieces. */
+function around(m, c) { const b = c.b, n = c.near; if (n && n.props === m.props && hyp(b.x - n.x, b.z - n.z) < 15) return n.list; c.near = { x: b.x, z: b.z, props: m.props, list: m.props.filter(p => p.alive && Math.abs(p.x - b.x) < 21 && Math.abs(p.z - b.z) < 21) }; return c.near.list; }
 
 function step(m, inputs) {
   m.events.length = 0; m.t += DT; const bodies = [...m.cars, ...m.parked].filter(c => !c.gone);
@@ -181,16 +211,8 @@ function step(m, inputs) {
 c.blind = Math.max(0, c.blind - DT); for (const k of m.clouds) if (k.by !== c.id && level(k, c.b) && hyp(k.x - c.b.x, k.z - c.b.z) < k.r + 1) { if (c.blind <= 0) emit(m, 'blind', { id: c.id, by: k.by }); c.blind = .9; }
       if (c.blind > 0 && c.brain) inp = { throttle: .55, steer: Math.sin(m.t * 2.3 + c.color * 2) * .8, hand: 0, power: 0 };
       for (const k of m.melons) if ((k.by !== c.id || m.t > k.end - 11.5) && c.b.y < 1 && !k.hit && level(k, c.b, 1.6)) { const dx = k.x - c.b.x, dz = k.z - c.b.z, co = Math.cos(c.b.h), si = Math.sin(c.b.h), lx = dx * co + dz * si, lz = -dx * si + dz * co; if (Math.abs(lx) > c.spec.hl + k.r * .8 || Math.abs(lz) > c.spec.hw + k.r * .8) continue; k.hit = true; const big = k.r > 1; c.b.slick = 1.1; if (k.by !== c.id) fling(m, c, -dx, -dz, big ? 7 : 2, big ? 8 : 4.2); c.b.w += (m.R() < .5 ? -1 : 1) * (big ? 7 : 5); emit(m, 'splat', { id: c.id, g: k.g, x: k.x, z: k.z, by: k.by, big }); if (k.by !== c.id) damage(m, c, big ? 11 : 6, m.byId[k.by], Math.abs(lx) > c.spec.hl * .7 ? (lx > 0 ? 'front' : 'rear') : lz > 0 ? 'right' : 'left', [clamp(lx, -c.spec.hl, c.spec.hl), clamp(lz, -c.spec.hw, c.spec.hw)], [0, 0], 'melon'); }
-    } else c.b.tractionMul = .45;
-    if (c.active === 'stop') inp = { ...inp, throttle: 0, hand: 1 };
-    const top = c.active === 'spin' && !c.dead; if (top) { // a spinning top: the stick says where it travels, the car just turns
-      const t = c.brain && m.byId[c.brain.target], turn = t && !t.dead ? clamp(wrap(Math.atan2(t.b.z - c.b.z, t.b.x - c.b.x) - c.dir) * 3, -1, 1) : c.brain ? 0 : inp.steer, go = c.brain ? 1 : inp.throttle; c.dir = wrap(c.dir + turn * 2.6 * DT);
-      if (!c.b.air && !c.b.roof) { const v = go > .1 ? 15 : go < -.1 ? 3 : 9, k = Math.min(1, DT * 5); c.b.vx += (Math.cos(c.dir) * v - c.b.vx) * k; c.b.vz += (Math.sin(c.dir) * v - c.b.vz) * k; c.b.w = c.turn * 11; c.b.stun = Math.max(c.b.stun, .05); } inp = { throttle: 0, steer: 0, hand: 1, power: inp.power }; }
-    c.throttle = inp.throttle; c.hand = inp.hand; c.steerIn = inp.steer;
-    // A battered car is slower and pulls towards its missing wheel, but it always drives.
-    const hurt = (1 - Math.min(.16, c.zones.front * .0016)) * (1 - c.lost * .07) * (c.crit ? .9 : 1) * (c.broken.radiator ? .9 : 1), pull = (c.broken.steering || 0) * .05 + ((c.wheels[1] <= 0) - (c.wheels[0] <= 0)) * .07 + ((c.wheels[3] <= 0) - (c.wheels[2] <= 0)) * .03; if (!c.dead) c.b.tractionMul = (1 - c.lost * .1) * m.grip;
-    if (pull && speed(c.b) > 2) inp = { ...inp, steer: clamp(inp.steer + pull, -1, 1) };
-    const land = drive(c.b, inp, DT, (c.hookedBy ? .3 : c.blind > 0 ? .55 : 1) * (c.broken.gearbox ? .8 : 1) * hurt * (c.active === 'smoke' || c.active === 'nosee' ? 1.5 : c.active === 'hook' ? 1.3 : 1), hurt * (c.active === 'smoke' ? 1.2 : c.active === 'nosee' ? 1.12 : 1), W); if (top && !c.b.air) c.b.slip = 7; if (c.b.jump) { c.b.jump = false; emit(m, 'jump', { id: c.id }); } if (c.b.block > 5) emit(m, 'wall', { id: c.id, v: c.b.block * .7, x: c.b.x + Math.cos(c.b.h) * c.spec.hl, z: c.b.z + Math.sin(c.b.h) * c.spec.hl, nx: 0, nz: 0 });
+    }
+    const land = handle(m, c, inp); if (c.b.jump) { c.b.jump = false; emit(m, 'jump', { id: c.id }); } if (c.b.block > 5) emit(m, 'wall', { id: c.id, v: c.b.block * .7, x: c.b.x + Math.cos(c.b.h) * c.spec.hl, z: c.b.z + Math.sin(c.b.h) * c.spec.hl, nx: 0, nz: 0 });
     if (land > 5) emit(m, 'land', { id: c.id, v: land });
   }
   for (const c of m.parked) if (!c.rest && !c.gone) { drive(c.b, { throttle: 0, steer: 0, hand: 1 }, DT, 1, 1, W); if (speed(c.b) < .15 && Math.abs(c.b.w) < .05 && c.b.y === 0 && !c.b.roof) { c.rest = true; c.b.vx = c.b.vz = c.b.w = 0; } }
@@ -216,13 +238,7 @@ c.blind = Math.max(0, c.blind - DT); for (const k of m.clouds) if (k.by !== c.id
     const push = (me, ot, zone, oz, mine) => e * (1.36 - .72 * mine) * (.55 + .9 * (ot.spec.mass / tm)) * ZONE[zone] * (oz === 'front' ? ot.spec.nose : .7) * (ot.crit ? RULES.desperate : 1) / me.spec.armor;
     const da = push(a, b, za, zb, sh), db = push(b, a, zb, za, 1 - sh);
     emit(m, 'crash', { a: a.id, b: b.id, v: h.v, x: h.x, z: h.z, nx: h.nx, nz: h.nz });
-    if (h.v > 5) { a.b.stun = Math.max(a.b.stun, a.dead ? 0 : .08 + h.v * .010 * (1 - sh) * 2); b.b.stun = Math.max(b.b.stun, .08 + h.v * .010 * sh * 2); }
-    // Big hits throw the lighter or the surprised car into the air.
-    for (const [me, ot, l, mine, sg] of [[a, b, h.la, sh, -1], [b, a, h.lb, 1 - sh, 1]]) {
-      const kick = (h.v - 13) * (ot.spec.mass / tm) * (1.5 - mine); if (kick <= 0 || me.b.y > .4) continue;
-      const [fx, fz] = fwd(me.b), side = (-fz * h.nx + fx * h.nz) * sg, along = (fx * h.nx + fz * h.nz) * sg;
-      me.b.vy += Math.min(8.5, kick * .62); me.b.y = Math.max(me.b.y, .03); me.b.vr += side * Math.min(9, kick * .72) * (1.6 / (me.spec.ht * .5 + .6)); me.b.vp += along * Math.min(2.2, kick * .16);
-    }
+    knock(a, b, h);
     const da2 = h.v > 3 ? da : 0, db2 = h.v > 3 ? db : 0;
     const who = (o, me) => o.block && o.owner !== me.id ? m.byId[o.owner] : o; damage(m, a, da2, who(b, a), za, h.la, [h.nx * -1, h.nz * -1], 'ram'); damage(m, b, db2, who(a, b), zb, h.lb, [h.nx, h.nz], 'ram');
   }
@@ -236,7 +252,7 @@ c.blind = Math.max(0, c.blind - DT); for (const k of m.clouds) if (k.by !== c.id
   }
   for (const c of m.cars) {
     if (c.gone) continue; const co = Math.cos(c.b.h), si = Math.sin(c.b.h), v = speed(c.b);
-    for (const p of m.props) {
+    for (const p of around(m, c)) {
       if (!p.alive || Math.abs(p.g - c.b.g) > 1.7) continue; const dx = p.x - c.b.x, dz = p.z - c.b.z; if (dx > 5 || dx < -5 || dz > 5 || dz < -5) continue;
       const T = PROP_TYPES[p.t], lx = dx * co + dz * si, lz = -dx * si + dz * co;
       if (c.b.y < 1 && Math.abs(lx) < c.spec.hl + T.r * .8 && Math.abs(lz) < c.spec.hw + T.r * .8 && v > .8) {
