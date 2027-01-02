@@ -6,6 +6,7 @@ import { clamp, lerp, hyp, rng } from '../sim/util.js';
 import { TOUCH } from './device.js';
 import { CITY } from '../data/city.js';
 import { haze } from './port.js';
+import { air, lean } from './lean.js';
 
 const same = v => Object.assign(v, { clone: () => v }); // one value for all materials, never a copy
 /** x: car lamps on, y: how wet, z: power in the city, w: number of headlights. */
@@ -69,7 +70,7 @@ export const nextMood = (pick, n) => (MOODS[pick] ? pick : TURN[n % TURN.length]
 const mix3 = (a, b, t) => a.map((v, i) => lerp(v, b[i], t)), lum = c => c[0] * .3 + c[1] * .59 + c[2] * .11;
 const SKY_V = 'varying vec3 d; void main(){ d=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }';
 const SKY_F = `varying vec3 d; uniform vec3 sun,moon,zen,mid,hor,glow,cl,cd; uniform float cover,stars,t,disc;
-float h(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5); } float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); } float fb(vec2 p){ float a=.5,s=0.; for(int i=0;i<5;i++){ s+=a*n(p); p=mat2(1.6,1.2,-1.2,1.6)*p+7.; a*=.5; } return s; }
+float h(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5); } float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); } float fb(vec2 p){ float a=.5,s=0.; for(int i=0;i<OCT;i++){ s+=a*n(p); p=mat2(1.6,1.2,-1.2,1.6)*p+7.; a*=.5; } return s; }
 void main(){ vec3 v=normalize(d); float y=max(v.y,0.),s=max(dot(v,sun),0.); vec3 c=mix(hor,mid,pow(smoothstep(0.,.42,y),.55)); c=mix(c,zen,smoothstep(.22,1.,y));
   float side=.5+.5*dot(normalize(v.xz+1e-4),normalize(sun.xz)); c=mix(c,c*mix(vec3(.55,.62,.85),vec3(1.12,1.,.92),side),min(1.,dot(glow,vec3(.5)))*(1.-smoothstep(.1,.75,y)));
   c+=glow*(pow(s,6.)*.34+pow(s,90.)*.8);
@@ -82,7 +83,7 @@ export class Sky {
   constructor(scene, renderer, grade) {
     this.scene = scene; this.renderer = renderer; this.grade = grade; const V = () => ({ value: new THREE.Vector3() }), F = v => ({ value: v }); this.dir = new THREE.Vector3(-.66, .74, .2).normalize(); // where the light comes from: the sun, or the moon
     this.u = { sun: V(), moon: { value: new THREE.Vector3(.32, .66, -.68).normalize() }, zen: V(), mid: V(), hor: V(), glow: V(), cl: V(), cd: V(), cover: F(.3), stars: F(0), t: F(0), disc: F(18) };
-    this.mesh = new THREE.Mesh(new THREE.SphereGeometry(3800, 48, 24), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: this.u, vertexShader: SKY_V, fragmentShader: SKY_F })); this.mesh.frustumCulled = false; this.mesh.onBeforeRender = (r, s, c) => { if (c.isPerspectiveCamera && s === scene) { this.mesh.position.set(c.position.x, 0, c.position.z); this.mesh.updateMatrixWorld(); } /* without the second line the sky comes one picture late, and a far jump shows a black hole where it ends */ };
+    this.mesh = new THREE.Mesh(new THREE.SphereGeometry(3800, 48, 24), new THREE.ShaderMaterial({ defines: { OCT: 5 }, side: THREE.BackSide, depthWrite: false, uniforms: this.u, vertexShader: SKY_V, fragmentShader: SKY_F })); this.mesh.frustumCulled = false; this.mesh.renderOrder = 1; /* after the city, so that hidden sky is never painted */ this.mesh.onBeforeRender = (r, s, c) => { if (c.isPerspectiveCamera && s === scene) { this.mesh.position.set(c.position.x, 0, c.position.z); this.mesh.updateMatrixWorld(); } /* without the second line the sky comes one picture late, and a far jump shows a black hole where it ends */ };
     this.pm = new THREE.PMREMGenerator(renderer); this.es = new THREE.Scene(); this.low = new THREE.Mesh(new THREE.SphereGeometry(900, 16, 8, 0, 6.3, 1.62, 1.6), new THREE.MeshBasicMaterial({ side: THREE.BackSide })); this.es.add(this.low);
     scene.fog = new THREE.FogExp2('#d3cdbd', .0011); this.sun = new THREE.DirectionalLight('#ffe2b4', 5.2); this.sun.castShadow = true; this.sun.shadow.bias = -.0004; this.sun.shadow.normalBias = .05; this.hemi = new THREE.HemisphereLight('#c9dcf0', '#c9a878', 1.15); scene.add(this.sun, this.sun.target, this.hemi, this.mesh);
     this.basics = []; this.signs = []; this.power = 1; this.cut = 0; this.next = 40; this.step = -1; this.rain = new Rain(scene); this.ambient = new THREE.Color(1, 1, 1); this.set('golden');
@@ -91,7 +92,11 @@ export class Sky {
   get wet() { return this.m.rain ? 1 : 0; }
   get hour() { return this.m.from + (this.m.still ? 0 : this.at * SPEED); }
   /** Reflections are painted once per match; after that only their strength follows the light. */
-  bake() { const o = this.mesh, d = this.u.disc.value; o.position.set(0, 0, 0); o.scale.setScalar(1); /* or it lies beyond what the picture reaches, and every shade turns black */ this.u.disc.value = Math.min(d, 18); this.es.add(o); this.low.material.color.setRGB(.28, .22, .14).multiplyScalar(clamp(this.bright * 1.5, .05, 1.1)); const t = this.pm.fromScene(this.es, 0, 1, 5000); this.scene.add(o); o.scale.setScalar(2.2); this.scene.environment = t.texture; this.env?.dispose(); this.env = t; this.baked = this.bright; this.u.disc.value = d; this.scene.environmentIntensity = this.envI; }
+  bake() { const o = this.mesh, d = this.u.disc.value; o.position.set(0, 0, 0); o.scale.setScalar(1); /* or it lies beyond what the picture reaches, and every shade turns black */ this.u.disc.value = Math.min(d, 18); this.es.add(o); this.low.material.color.setRGB(.28, .22, .14).multiplyScalar(clamp(this.bright * 1.5, .05, 1.1)); const t = this.pm.fromScene(this.es, 0, 1, 5000); this.scene.add(o); o.scale.setScalar(2.2); this.scene.environment = t.texture; this.env?.dispose(); this.env = t; this.baked = this.bright; this.u.disc.value = d; this.scene.environmentIntensity = this.envI; this.breathe(); }
+  /** The same sky as three plain colours, for the lightest graphics. */
+  breathe() { const U = this.u, c = U.cover.value * .6, mix = (o, a, b, d, k) => o.copy(U.zen.value).multiplyScalar(a).addScaledVector(U.mid.value, b).addScaledVector(U.hor.value, d).multiplyScalar(1 - c * k).addScaledVector(U.cl.value, c * k * .7), g = this.low.material.color; mix(air.up, .28, .37, .27, 1).addScaledVector(U.glow.value, .04); mix(air.side, .05, .3, .65, .4).addScaledVector(U.glow.value, .03).multiplyScalar(.56); air.down.set(g.r, g.g, g.b); air.side.addScaledVector(air.down, .38); }
+  /** Fewer layers in the clouds and fewer headlights on old phones. */
+  light() { const n = lean.on ? 3 : 5, D = this.mesh.material.defines; if (D.OCT !== n) { D.OCT = n; this.mesh.material.needsUpdate = true; } }
   apply(h) {
     let i = 0; while (DAY[i + 1][0] < h) i++; const A = DAY[i], B = DAY[i + 1], t = (h - A[0]) / (B[0] - A[0]), c = this.m.clouds, over = clamp((c - .5) * 2, 0, 1), U = this.u, sm = t * t * (3 - 2 * t); let zen = mix3(A[1], B[1], t), mid = mix3(A[2], B[2], t), hor = mix3(A[3], B[3], t); const grey = lum(mid) * .72 + lum(hor) * .2, G = [grey * .93, grey * .98, grey * 1.06];
     zen = mix3(zen, G.map(v => v * .7), over * .9); mid = mix3(mid, G, over * .88); hor = mix3(hor, G.map(v => v * 1.18), over * .8); U.zen.value.fromArray(zen); U.mid.value.fromArray(mid); U.hor.value.fromArray(hor); const g = lerp(A[4], B[4], t) * (1 - over * .9); U.glow.value.set(1 * g, .55 * g, .26 * g); U.cover.value = c; this.bright = lum(mid) * .6 + lum(hor) * .4;
@@ -110,7 +115,7 @@ export class Sky {
     for (const [m, c, a, b] of this.basics) m.color.copy(c).multiplyScalar(on < 1 ? lerp(.03, lerp(a, b, this.dark), on) : lerp(a, b, this.dark)); for (const [m, a, b] of this.signs) m.emissiveIntensity = a + b * z; this.heads(cars, cam); this.rain.update(dt, cam, this.wet && !under ? 1 : 0, this.ambient); return ev;
   }
   /** The nearest cars light the street, the player's own first. */
-  heads(cars, cam) { if (live.x < .02) return; const L = cars.map(c => [hyp(c.x - cam.position.x, c.z - cam.position.z), c]).filter(q => q[0] < 95).sort((a, b) => a[0] - b[0]).slice(0, HEADS); L.forEach(([, c], i) => { const co = Math.cos(c.h), si = Math.sin(c.h), j = i * 4; headP[j] = c.x + co * c.hl * .9; headP[j + 1] = c.Y + c.ht * .42; headP[j + 2] = c.z + si * c.hl * .9; headD[j] = co * .992; headD[j + 1] = -.12; headD[j + 2] = si * .992; headD[j + 3] = c.power; }); live.w = L.length; }
+  heads(cars, cam) { if (live.x < .02) return; const L = cars.map(c => [hyp(c.x - cam.position.x, c.z - cam.position.z), c]).filter(q => q[0] < 95).sort((a, b) => a[0] - b[0]).slice(0, lean.on ? 2 : HEADS); L.forEach(([, c], i) => { const co = Math.cos(c.h), si = Math.sin(c.h), j = i * 4; headP[j] = c.x + co * c.hl * .9; headP[j + 1] = c.Y + c.ht * .42; headP[j + 2] = c.z + si * c.hl * .9; headD[j] = co * .992; headD[j + 1] = -.12; headD[j + 2] = si * .992; headD[j + 3] = c.power; }); live.w = L.length; }
   glow(m, a = 1, b = 1) { this.basics.push([m, m.color.clone(), a, b]); return m; }
   sign(m, b = .8, map = true) { if (map && !m.emissiveMap) { m.emissiveMap = m.map; m.emissive.set('#fff'); } this.signs.push([m, m.emissiveIntensity === 1 ? 0 : m.emissiveIntensity, b]); return m; }
   get exposure() { return this.expo * (1 + .65 * (1 - this.power)); } // eyes get used to the dark
