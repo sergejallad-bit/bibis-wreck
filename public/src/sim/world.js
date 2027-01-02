@@ -53,7 +53,7 @@ function build() {
   const look = (x, z, over) => {
     hits = 0; const L = bucket.get(Math.floor((z - z0) / BK) * bw + Math.floor((x - x0) / BK)) || NONE;
     for (const e of L) { const d = e.d; let i = e.a, bd = 1e9; for (let k = e.a; k <= e.b; k += 2) { const q = (d.X[k] - x) ** 2 + (d.Z[k] - z) ** 2; if (q < bd) { bd = q; i = k; } } for (const k of [i - 1, i + 1]) if (k >= 0 && k < d.count) { const q = (d.X[k] - x) ** 2 + (d.Z[k] - z) ** 2; if (q < bd) { bd = q; i = k; } }
-      if (bd > (d.w + over + 1) ** 2) continue; const [ux, uz] = d.U[i], dx = x - d.X[i], dz = z - d.Z[i], t = dx * ux + dz * uz, lat = -dx * uz + dz * ux, n = d.count - 1; if (Math.abs(lat) > d.w + over) continue; const capA = d.a === 'c', capB = d.b === 'c'; if ((!i && t < (capA ? -over : -.5)) || (i === n && t > (capB ? over : .5)) || hits > 9) continue;
+      if (bd > (d.w + over + 1) ** 2) continue; const [ux, uz] = d.U[i], dx = x - d.X[i], dz = z - d.Z[i], t = dx * ux + dz * uz, lat = -dx * uz + dz * ux, n = d.count - 1; if (Math.abs(lat) > d.w + over) continue; const capA = d.a === 'c' || d.a === 'p', capB = d.b === 'c' || d.b === 'p'; if ((!i && t < (capA ? -over : -.5)) || (i === n && t > (capB ? over : .5)) || hits > 9) continue;
       const j = clamp(t < 0 ? i - 1 : i + 1, 0, n), u = Math.min(1, Math.abs(t)), h = HIT[hits++]; h.d = d; h.s = i + t; h.lat = lat; h.y = d.Y[i] + (d.Y[j] - d.Y[i]) * u; h.c = d.C[i] + (d.C[j] - d.C[i]) * u; h.end = Math.min(capA ? i + t : 9, capB ? n - i - t : 9); h.hole = d.open[i]; h.lid = d.under && i >= d.cover[0] && i <= d.cover[1]; }
     return hits;
   };
@@ -62,6 +62,8 @@ function build() {
   W.deckAt = (x, z, over = .3, y = 1e9) => { const n = look(x, z, over); let b = null, hole = false; for (let i = 0; i < n; i++) { const q = HIT[i]; if (q.hole && Math.abs(q.lat) <= q.d.w) hole = true; if (y > q.y - STEP && (!b || q.y > b.y)) b = q; } if (!b) { if (hole) for (let i = 0; i < n; i++) if (HIT[i].hole) return HIT[i]; return null; } return b.lid && b.c < -DECK.lip && y > T(x, z) - STEP && y < 1e8 ? null : b; };
   const on = (x, z, y, over) => (y === LOW ? null : W.deckAt(x, z, over, y));
   W.land = T;
+  /** Every bridge deck at this place, as heights above the street: true when one of them lies between `lo` and `hi`. */
+  W.deckIn = (x, z, over, lo, hi) => { const n = look(x, z, over); for (let i = 0; i < n; i++) if (HIT[i].c > lo && HIT[i].c < hi) return true; return false; };
   /** Height of the road for somebody at height y; without y, of the street itself. */
   W.at = (x, z, y = LOW) => { const q = on(x, z, y); return q ? q.y : T(x, z); };
   /** How much the road rises towards x and z. */
@@ -173,8 +175,9 @@ export const PROP_TYPES = {
 };
 export function layout() {
   const R = rng(1943), W = WORLD, K = W.w * CELL / 690, TRY = 40000 * K, props = [], parked = [], taken = [];
+  const clearOfBridges = (t, x, z) => !W.deckIn(x, z, t === 'tree' ? 2.5 : 1, -DECK.low, t === 'tree' ? 9 : t === 'lamp' ? 7.5 : 3); // where bridges cross, every one of them counts
   const free = (x, z, r) => taken.every(t => hyp(t[0] - x, t[1] - z) > r + t[2]) && W.nearShop(x, z) > 11;
-  const add = (t, x, z, a = 0) => { if (!/cake|cone|chair/.test(t) && W.distSolid(x, z) > W.dist(x, z) + .7) return; /* nothing grows in the middle of the highway */ props.push({ t, x, z, a }); taken.push([x, z, PROP_TYPES[t].r]); };
+  const add = (t, x, z, a = 0) => { if (!clearOfBridges(t, x, z)) return; if (!/cake|cone|chair/.test(t) && W.distSolid(x, z) > W.dist(x, z) + .7) return; /* nothing grows in the middle of the highway */ props.push({ t, x, z, a }); taken.push([x, z, PROP_TYPES[t].r]); };
   // The pothole's birthday party (the neighbours stopped waiting for a repair).
   { const { x, z } = POTHOLE; taken.push([x, z, 1.7]); add('cake', x + .2, z - 2.8); for (let i = 0; i < 6; i++) { const a = i * 1.05 + .4; add(i % 3 ? 'chair' : 'cone', x + Math.cos(a) * 3.1, z + Math.sin(a) * 3.1, a); } }
   // Ficus trees along the two long streets, on alternating sides, so that the crowns meet over the road.

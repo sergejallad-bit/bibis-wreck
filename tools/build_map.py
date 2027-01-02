@@ -62,9 +62,11 @@ DECKS=[]
 def deck(n,l,w,prof,a='g',b='g',**q): DECKS.append(dict(n=n,l=l,w=w,prof=prof,a=a,b=b,**q))
 VH=14.2
 deck('Charles Helou Viaduct',n470,6.3,[(0,None),(.13,VH+.6),(.35,VH+.4),(.6,VH+2),(.76,VH+4.5),(1,None)])
-deck('Charles Helou Viaduct',S_,6.3,[(0,None),(.16,VH+1.5),(.45,VH+.6),(.85,VH-.5),(1,None)])
-deck('Port Ramp',L[i404],4.4,[(0,None),(.16,None),(.62,VH+.9),(1,VH+.9)],b='j')
-deck('Port Bridge',L[i609],4.4,[(0,None),(.5,VH-3.2),(.72,VH-3.4),(1,None)])
+deck('Charles Helou Viaduct',S_,6.3,[(0,None),(.05,8.3),(.16,VH+1.5),(.45,VH+.6),(.85,VH-.5),(1,None)])   # high enough at 40 m for the port ramp to pass below
+RAMP0=100;c404=L[i404] if math.dist(L[i404].coords[0],(-666,67))<9 else LineString(list(L[i404].coords)[::-1])
+deck('Port Ramp',substring(c404,RAMP0,c404.length),4.4,[(0,None),(.45,VH+.9),(1,VH+.9)],b='j')
+c609=L[i609] if math.dist(L[i609].coords[0],(-19,87))<9 else LineString(list(L[i609].coords)[::-1])
+deck('Port Bridge',substring(c609,0,c609.length-5),4.4,[(0,None),(.5,VH-3.2),(.72,VH-3.4),(1,None)])
 # by the river: the highway crosses the corniche on a bridge, with a ramp in every corner
 iN=[i for i in range(len(L)) if SEG[i]['class']=='motorway' and min(math.dist(L[i].coords[0],(1408,125)),math.dist(L[i].coords[-1],(1408,125)))<4 and max(L[i].coords[0][0],L[i].coords[-1][0])>1500]
 iS=[i for i in range(len(L)) if SEG[i]['class']=='motorway' and min(math.dist(L[i].coords[0],(1422,102)),math.dist(L[i].coords[-1],(1422,102)))<4 and max(L[i].coords[0][0],L[i].coords[-1][0])>1500]
@@ -84,6 +86,9 @@ l41=LineString(f(i41,(1539,65)));dn=substring(l41,0,118);deck('River Ramp',dn,4.
 iA=find((1629,-133),(1460,-91));iB=find((1486,-106),(1628,-141));used|={iA,iB}
 AH=ne(1446,-90)
 for i,a in ((iA,(1460,-91)),(iB,(1486,-106))): deck('Armenia Bridge',cutx(LineString(f(i,a))),4.6,[(0,None),(.4,max(AH,LOW+6.3)),(1,max(AH,LOW+6.3))],b='c')
+# nobody gets stuck at the far end: a plate across the lanes, to turn round and come back on the other side
+deck('River Bridge',LineString([(1538.5,99.5),(1538.5,57)]),6.5,[(0,HB-.04),(1,HB-.04)],a='p',b='p')
+deck('Armenia Bridge',LineString([(1538.5,-106.5),(1538.5,-125)]),6.5,[(0,max(AH,LOW+6.3)-.04),(1,max(AH,LOW+6.3)-.04)],a='p',b='p')
 # the underpass of George Haddad avenue: two carriageways that dive below the crossing
 def near(a,b): return find(a,b)
 u1=near((-928,272),(-1010,-108));u2=near((-994,-124),(-927,233));used|={u1,u2}
@@ -95,7 +100,7 @@ PIN=[(1464,-33,LOW+.2),(1476,-35,LOW+.2),(1446,-87,None)]
 ROADS=[]
 def add(line,c,w,en,ar,one=0): ROADS.append(dict(l=line,c=c,w=w,en=en,ar=ar,one=one))
 def width(s,l):
-    c=s['class'];en,ar=nm(s);m=l.interpolate(.5,True)
+    c=s['class'];en,ar=nm(s);m=l.interpolate(.5,normalized=True)
     if 'Armenia' in en or 'Arménie' in en or 'Gouraud' in en or 'أرمينيا' in ar: return 'main',6.2
     if c in('motorway','trunk') and m.x>240 and l.length>40 and not(1430<m.x and m.y<90): return 'highway',8.3
     if c in('motorway','trunk'): return 'highway' if m.x<1400 else 'ramp',W[c]
@@ -112,6 +117,23 @@ for i,(s,l) in enumerate(zip(SEG,L)):
         c,w=width(s,l) if not svc else('lane',4.2);en,ar=nm(s);add(g,c,w,en,ar,1 if s['class'] in('motorway','trunk') else 0)
 g=substring(l41,112,l41.length).intersection(ZONE);[add(q,'ramp',4.6,'Corniche Pierre Gemayel','كورنيش بيار الجميل',1) for q in geoms(g)]
 add(LineString([(425.62,239.33),(424.23,221.47)]),'lane',4.7,'Madrid','مدريد')      # one street in two pieces: 18 m are missing in the data
+add(substring(c404,0,RAMP0+1),'ramp',4.6,'Port Ramp','',1);RAMPROAD=ROADS[-1]
+# Where a street runs along the foot of a ramp, both need their own width: the street moves over and joins behind the ramp.
+def road(a,b): return min(ROADS,key=lambda r:min(math.dist(r['l'].coords[0],a)+math.dist(r['l'].coords[-1],b),math.dist(r['l'].coords[0],b)+math.dist(r['l'].coords[-1],a)))
+def beside(r,d,foot,on,far=36):
+    """r: street that meets the ramp d at foot; on: the street behind it"""
+    c=list(r['l'].coords);c=c[::-1] if math.dist(c[0],foot)<math.dist(c[-1],foot) else c;l=LineString(c);S=d['w']+r['w']+.7;o=[];side=0;q=l.interpolate(l.length*.35);D=d['l']
+    u=D.project(q);a=D.interpolate(max(0,u-1));b=D.interpolate(min(D.length,u+1));side=1 if (b.x-a.x)*(q.y-a.y)-(b.y-a.y)*(q.x-a.x)>0 else -1
+    for s in list(np.arange(0,l.length,4))+[l.length]:
+        p=l.interpolate(s);u=D.project(p);a=D.interpolate(max(0,u-2));b=D.interpolate(min(D.length,u+2));t=math.dist((a.x,a.y),(b.x,b.y));n=(-(b.y-a.y)/t*side,(b.x-a.x)/t*side);g=D.interpolate(u);w=(p.x-g.x)*n[0]+(p.y-g.y)*n[1]
+        w=max(w,S*min(1,(s+4)/24) if s<20 else S) if w<S and s>0 else w;o.append((g.x+n[0]*w,g.y+n[1]*w))
+    m=list(on['l'].coords);m=LineString(m[::-1] if math.dist(m[0],foot)>math.dist(m[-1],foot) else m);e=m.interpolate(far);o.append((e.x,e.y));r['l']=LineString(o);JOIN.append((r,on,(e.x,e.y)))
+JOIN=[]
+beside(road((-44.81,-1.45),(22.55,55.39)),DECKS[1],(22.55,55.39),road((22.55,55.39),(66.05,86.52)))
+beside(road((-19.04,86.51),(-601.39,73.84)),DECKS[3],(-19.04,86.51),road((-19.04,86.51),(131.52,186.66)))
+# the corniche below the highway: its slip road turns back under the bridges
+add(LineString([(1482.09,111.39),(1478,98),(1484,84),(1498,72)]),'ramp',4.6,'Corniche Pierre Gemayel','كورنيش بيار الجميل',1)
+add(LineString([(1501,-128),(1484,-126),(1464,-113)]),'ramp',4.6,'Corniche Pierre Gemayel','كورنيش بيار الجميل',1)
 # keep only what hangs together (bridges count)
 def parts():
     U=[r['l'].buffer(r['w']) for r in ROADS]+[d['l'].buffer(1) for d in DECKS];n=len(U);p=list(range(n))
@@ -128,6 +150,52 @@ def parts():
     for a in range(len(ROADS)): c.setdefault(r(a),[]).append(a)
     return max(c.values(),key=len)
 ROADS=[ROADS[i] for i in sorted(parts())]
+# --- no dead ends: a street that the edge of the map cuts off goes on along the real streets behind it until it meets the map again
+CN={}
+for i,s in enumerate(SEG):
+    if s['class'] not in WAY or i in used or (s['class'] in('motorway','trunk') and L[i].centroid.x>1490): continue
+    c=sorted(s.get('connectors') or [],key=lambda c:c['at'])
+    for a,b in zip(c,c[1:]):
+        if b['at']-a['at']<1e-6: continue
+        g=substring(L[i],a['at'],b['at'],normalized=True);CN.setdefault(a['connector_id'],[]).append((b['connector_id'],i,g));CN.setdefault(b['connector_id'],[]).append((a['connector_id'],i,LineString(list(g.coords)[::-1])))
+CP={k:v[0][2].coords[0] for k,v in CN.items()}
+def dead():
+    o=[]
+    for r in ROADS:
+        for e,w in ((0,1),(-1,-2)):
+            p=Point(r['l'].coords[e])
+            if any(q is not r and q['l'].distance(p)<9 for q in ROADS) or any(min(p.distance(Point(d['l'].coords[0])),p.distance(Point(d['l'].coords[-1])))<9 for d in DECKS): continue
+            o.append((r,p,r['l'].interpolate(6 if e==0 else r['l'].length-6)))
+    return o
+import heapq
+def onward(r,p,back,cap=420):
+    inner=lambda c:any(q is not r and q['l'].distance(Point(c))<2 for q in ROADS);h=[];n=0
+    for k,v in CN.items():
+        for to,i,g in v:
+            if g.distance(p)<1.5 and g.project(p)<g.length-2:
+                rest=substring(g,g.project(p),g.length);t=rest.interpolate(min(6,rest.length))
+                if (t.x-p.x)*(p.x-back.x)+(t.y-p.y)*(p.y-back.y)>0: n+=1;heapq.heappush(h,(rest.length,n,to,[(i,rest)]))
+    seen=set()
+    while h:
+        d,_,k,path=heapq.heappop(h)
+        if k in seen or d>cap: continue
+        seen.add(k)
+        if inner(CP[k]): return d,path
+        for to,i,g in CN.get(k,[]): n+=1;heapq.heappush(h,(d+g.length,n,to,path+[(i,g)]))
+    return None
+DONE=[]
+while True:
+    C=[(q[0],p,q[1]) for r,p,b in dead() for q in [onward(r,p,b)] if q]
+    if not C: break
+    d,p,path=min(C,key=lambda t:t[0]);print('street goes on at',round(p.x),round(-p.y),round(d),'m')
+    for i,g in path:
+        if g.length>3: c,w=width(SEG[i],g);en,ar=nm(SEG[i]);add(g,c,w,en,ar,1 if SEG[i]['class'] in('motorway','trunk') else 0)
+TURN=[]
+for r,p,b in dead():
+    if any(q is not None and p.distance(q)<30 for q in TURN): continue
+    near_=[(q['l'].distance(p),q) for q in ROADS if q is not r];near_=min(near_,key=lambda t:t[0]);e=near_[1]['l'].interpolate(near_[1]['l'].project(p))
+    if near_[0]<30 and (e.x-p.x)*(p.x-b.x)+(e.y-p.y)*(p.y-b.y)>-3*near_[0] and abs(E(p.x,p.y)-E(e.x,e.y))<near_[0]*.2: add(LineString([p,e]),r['c'],r['w'],r['en'],r['ar'],r['one']);print('linked',round(p.x),round(-p.y),round(near_[0]))
+    else: TURN.append(p);print('turning circle',r['en'],round(p.x),round(-p.y))
 # --- heights along the streets: flat at crossings, straight slopes in between
 node={}
 for r in ROADS:
@@ -138,14 +206,20 @@ def Hn(x,y):
         if h is not None and math.dist((a,b),(x,y))<5: return h
     return E(x,y)
 def profile(r):
+    if r is RAMPROAD: n=r['l'].length;e=E(*r['l'].coords[-1]);return [(0,Hn(*r['l'].coords[0])),(30,2.7),(50,2.7),(n,max(2.7,e))]
     l=r['l'];n=l.length;K=[(0,Hn(*l.coords[0]))]
     m=max(1,round(n/75))
-    for i in range(1,m): q=l.interpolate(i/m,True);K.append((n*i/m,E(q.x,q.y)))
+    for i in range(1,m): q=l.interpolate(i/m,normalized=True);K.append((n*i/m,E(q.x,q.y)))
     K.append((n,Hn(*l.coords[-1])))
     if r['c']=='ramp' or (l.centroid.x>1440 and l.centroid.y>-75): K=[(a,min(h,LOW+.3) if l.interpolate(a).y>-70 else h) for a,h in K]
     flat=min(6.5,n*.22);F=[]
     for i,(a,h) in enumerate(K): F+=[(max(0,a-(flat if 0<i<len(K) else 0)),h),(min(n,a+flat),h)] if i in(0,len(K)-1) else [(a,h)]
     F.sort();return F
+def at(F,s):
+    for (a,p),(b,q) in zip(F,F[1:]):
+        if s<=b: return p+(q-p)*max(0,(s-a)/max(b-a,.01))
+    return F[-1][1]
+for r,on,e in JOIN: PIN.append((*e,at(profile(on),on['l'].project(Point(e)))))
 def sample(l,F,st):
     n=l.length;S=sorted(set([0,n]+[a for a,_ in F]+[l.project(Point(c)) for c in l.coords]+list(np.arange(0,n,st))));o=[]
     for s in S:
@@ -159,17 +233,40 @@ RD=[dict(n=r['en'].replace('Sea Highway - ',''),a=r['ar'],w=r['w'],c=r['c'],o=r[
 DK=[]
 for d in DECKS:
     l=d['l'];n=l.length;F=[]
+    if d['n']=='Port Ramp': d['prof'][0]=(0,profile(RAMPROAD)[-1][1])
     for t,h in d['prof']:
-        q=l.interpolate(t,True);g=E(q.x,q.y)
+        q=l.interpolate(t,normalized=True);g=E(q.x,q.y)
         if d['n'].startswith(('River','Corniche')) and t in(0,1) and h is None: g=Hn(q.x,q.y) if q.x<1440 or q.y<0 else HB
         F.append((t*n,g if h is None else g+h[1] if isinstance(h,tuple) else h))
-    cv=[]
+    lo=[]
+    for e in (0,1):
+        s=0
+        while d[('a','b')[e]]=='g' and s<min(n/2,90) and min(abs(at(F,n-s if e else s)-g) for g in (at(F,n if e else 0),E(*l.interpolate(n-s if e else s).coords[0])))<1.7: s+=2
+        lo.append(s)
+    d['lo']=lo;cv=[]
     if d.get('cover'):
-        X=[l.project(g) for r in ROADS for g in geoms(r['l'].intersection(l)) if g.geom_type=='Point' and .2<l.project(g)/n<.9]; cv=[round(min(X)-8,1),round(max(X)+8,1)]; print('cover',cv,round(n))
+        X=[l.project(g) for r in ROADS for g in geoms(r['l'].intersection(l)) if g.geom_type=='Point' and .2<l.project(g)/n<.9]; cv=[round(min(X)-11,1),round(max(X)+11,1)]; print('cover',cv,round(n))
     DK.append(dict(n=d['n'],w=d['w'],a=d['a'],b=d['b'],t=1 if d.get('cover') else 0,k=cv,p=sample(l,F,8)))
 # --- the open ground between the houses
 CLOSE=2.3
-corr=unary_union([r['l'].buffer(r['w'],join_style=1,cap_style=1) for r in ROADS])
+corr=unary_union([r['l'].buffer(r['w'],join_style=1,cap_style=1) for r in ROADS]+[p.buffer(8.5) for p in TURN])
+# the foot of every bridge is open ground, and the street behind it takes over its width little by little
+for d in DECKS:
+    l=d['l']
+    for e in (0,1):
+        if d[('a','b')[e]]!='g': continue
+        c=list(l.coords);l2=LineString(c[::-1] if e else c);p=l2.interpolate(0);q=l2.interpolate(6);u=((p.x-q.x)/6,(p.y-q.y)/6);ft=[substring(l2,0,max(3,d['lo'][e])).buffer(d['w']+.4,cap_style=2)];w=d['w']+.4;best=None
+        for r in ROADS:
+            if r['l'].distance(p)>4: continue
+            s=r['l'].project(p)
+            for sg in (1,-1):
+                v=s+sg*28
+                if 0<=v<=r['l'].length:
+                    t=r['l'].interpolate(v);b=r['l'].interpolate(v-sg*2);co=((t.x-p.x)*u[0]+(t.y-p.y)*u[1])/max(1,p.distance(t))
+                    if co>.85 and (best is None or co>best[0]): best=(co,t,((t.x-b.x)/2,(t.y-b.y)/2),r['w'])
+        if best: _,t,v,w2=best;ft.append(Polygon([(p.x-u[1]*w,p.y+u[0]*w),(p.x+u[1]*w,p.y-u[0]*w),(t.x+v[1]*w2,t.y-v[0]*w2),(t.x-v[1]*w2,t.y+v[0]*w2)]).convex_hull)
+        else: ft.append(p.buffer(w+4))
+        corr=unary_union([corr]+ft)
 SHOPS=[(-640,-50),( -122,-62),(338,20),(760,200),(1230,60),(-860,60),(520,140),(1000,10)]
 lot=[];sh=[]
 B0=[]

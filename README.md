@@ -34,14 +34,14 @@ Gamepads work too. On a phone, the left thumb steers and the right thumb drives 
 
 ## The map
 
-The streets inside the green zone (George Haddad Avenue to the river, Charles Helou Avenue to Gouraud and Armenia Street) are the real ones at real size: plan, names, widths, bridges, ramps, underpasses and ground heights. `tools/build_map.py` writes `public/src/data/city.js` from Overture Maps extracts and terrain tiles; do not edit that file by hand. Building heights are estimated and the repair shops are invented.
+The streets inside the green zone (George Haddad Avenue to the river, Charles Helou Avenue to Gouraud and Armenia Street) are the real ones at real size: plan, names, widths, bridges, ramps, underpasses and ground heights. `tools/build_map.py` writes `public/src/data/city.js` from Overture Maps extracts and terrain tiles; do not edit that file by hand. Streets that leave the zone continue on their real course until they meet the map again; a few links under 30 m, the turning circles of real dead ends and the turning places where the river bridges close are invented. Building heights are estimated and the repair shops are invented.
 
 - `sim/ground.js`: street heights, bridges and underpasses. `sim/world.js`: collisions on every level.
 - `view/roads.js`: lines, crossings, barriers, gantries, name plates. `view/bridges.js`: everything on another level. `view/pack.js`: small vertices, so that the whole map fits in memory.
 
 ## Tests
 
-`node tests/decks.mjs` drives every bridge and underpass both ways. `node tests/shot.mjs tests/watch.mjs` loses on purpose and watches the rest. `node tests/shot.mjs tests/sky.mjs` starts every sky.
+`node tests/roads.mjs` looks for walls, trees, narrow places and dead ends on every street and bridge; `node tests/drive.mjs taxi` (or `bus 0 2` for half of it) drives every street both ways. Run both after every change to the map. `node tests/decks.mjs` drives every bridge and underpass both ways. `node tests/shot.mjs tests/watch.mjs` loses on purpose and watches the rest. `node tests/shot.mjs tests/sky.mjs` starts every sky.
 
 
     npm install

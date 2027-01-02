@@ -34,7 +34,7 @@ export function makeDecks(T, house) {
     const q = { id, n: d.n, w: d.w, a: d.a, b: d.b, under: !!d.t, count: 0, X: soft(X, 5), Z: soft(Z, 5), Y: soft(Y, 7) }; q.count = n;
     for (const [e, i0, s] of [[d.a, 0, 1], [d.b, n - 1, -1]]) if (e === 'g') { const o = T(q.X[i0], q.Z[i0]) - q.Y[i0], m = Math.min(24, n >> 1); for (let k = 0; k < m; k++) { const t = 1 - k / m; q.Y[i0 + s * k] += o * t * t * (3 - 2 * t); } }
     q.hold = [0, 0]; q.U = q.X.map((_, i) => { const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1), l = hyp(q.X[b] - q.X[a], q.Z[b] - q.Z[a]) || 1; return [(q.X[b] - q.X[a]) / l, (q.Z[b] - q.Z[a]) / l]; }); q.side = (i, o) => [q.X[i] - q.U[i][1] * o, q.Z[i] + q.U[i][0] * o];
-    q.cover = d.k && d.k.length ? [Math.round(d.k[0]), Math.round(d.k[1])] : [0, -1]; return q;
+    q.cover = d.k && d.k.length ? d.k.map(m => { let i = 1, l = 0; while (i < n && (l += hyp(X[i] - X[i - 1], Z[i] - Z[i - 1])) < m) i++; return i; }) /* metres to samples */ : [0, -1]; return q;
   });
   const near = (d, x, z) => { let b = 0, bd = 1e9; for (let i = 0; i < d.count; i++) { const e = (d.X[i] - x) ** 2 + (d.Z[i] - z) ** 2; if (e < bd) { bd = e; b = i; } } return [b, Math.sqrt(bd)]; };
   // Where a ramp joins a bridge it takes over its height.

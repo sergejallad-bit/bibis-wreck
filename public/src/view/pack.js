@@ -1,4 +1,4 @@
-// Small vertices for a big city: 20 bytes instead of 52. Places are stored in 1/256 m around the middle of a tile,
+// Small vertices for a big city: 20 bytes instead of 52. Places are stored in 1/256 m around the middle of a tile (up to 128 m away; opt.q 64 reaches 512 m),
 // and what has not been near the camera for a while leaves the graphics card again.
 import * as THREE from 'three';
 const Q = 256, HF = THREE.DataUtils.toHalfFloat, hc = new Map(), half = v => { const k = Math.round(v * 2048); let h = hc.get(k); if (h === undefined) { h = HF(k / 2048); if (hc.size < 2e5) hc.set(k, h); } return h; };
@@ -10,14 +10,14 @@ export const reserve = n => index(n);
 
 export class Pack {
   /** x, z: middle of the tile. tall: also store the height of the ground in the alpha of the colour. */
-  constructor(x, z, opt = {}) { this.x = x; this.y = null; this.z = z; this.n = 0; this.cap = 256; this.opt = opt; this.P = new Int16Array(256 * 4); this.N = new Int8Array(256 * 4); this.C = opt.bright ? new Float32Array(256 * 3) : new Uint8Array(256 * 4); this.U = opt.uv === 0 ? null : opt.uv === 1 ? new Float32Array(256 * 2) : new Uint16Array(256 * 2); }
+  constructor(x, z, opt = {}) { this.x = x; this.y = null; this.z = z; this.n = 0; this.q = opt.q || Q; this.cap = 256; this.opt = opt; this.P = new Int16Array(256 * 4); this.N = new Int8Array(256 * 4); this.C = opt.bright ? new Float32Array(256 * 3) : new Uint8Array(256 * 4); this.U = opt.uv === 0 ? null : opt.uv === 1 ? new Float32Array(256 * 2) : new Uint16Array(256 * 2); }
   grow() { this.cap *= 2; for (const k of ['P', 'N', 'C', 'U']) if (this[k]) { const a = new this[k].constructor(this[k].length * 2); a.set(this[k]); this[k] = a; } }
-  vert(x, y, z, n, c, u, v, base) { if (this.n === this.cap) this.grow(); if (this.y === null) this.y = Math.round(y); const i = this.n++, j = i * 4; this.P[j] = Math.round((x - this.x) * Q); this.P[j + 1] = Math.round((y - this.y) * Q); this.P[j + 2] = Math.round((z - this.z) * Q); this.N[j] = s8(n[0]); this.N[j + 1] = s8(n[1]); this.N[j + 2] = s8(n[2]);
+  vert(x, y, z, n, c, u, v, base) { if (this.n === this.cap) this.grow(); if (this.y === null) this.y = Math.round(y); const i = this.n++, j = i * 4; this.P[j] = Math.round((x - this.x) * this.q); this.P[j + 1] = Math.round((y - this.y) * this.q); this.P[j + 2] = Math.round((z - this.z) * this.q); this.N[j] = s8(n[0]); this.N[j + 1] = s8(n[1]); this.N[j + 2] = s8(n[2]);
     if (this.opt.bright) this.C.set(c, i * 3); else { this.C[j] = b8(c[0]); this.C[j + 1] = b8(c[1]); this.C[j + 2] = b8(c[2]); this.C[j + 3] = base == null ? 255 : Math.max(0, Math.min(255, (base + 4) * 4)); } if (this.U) { const f = this.opt.uv === 1 ? Number : half; this.U[i * 2] = f(u); this.U[i * 2 + 1] = f(v); } }
   mesh(mat) {
     const g = new THREE.BufferGeometry(), n = this.n; g.setAttribute('position', new THREE.BufferAttribute(this.P.slice(0, n * 4), 4)); g.setAttribute('normal', new THREE.BufferAttribute(this.N.slice(0, n * 4), 4, true)); g.setAttribute('color', this.opt.bright ? new THREE.BufferAttribute(this.C.slice(0, n * 3), 3) : new THREE.BufferAttribute(this.C.slice(0, n * 4), 4, true)); if (this.U) g.setAttribute('uv', this.opt.uv === 1 ? new THREE.BufferAttribute(this.U.slice(0, n * 2), 2) : new THREE.Float16BufferAttribute(this.U.slice(0, n * 2), 2));
     g.setIndex(index(n / 4)); g.setDrawRange(0, n / 4 * 6); const P = this.P, lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) { const v = P[i * 4 + k]; if (v < lo[k]) lo[k] = v; if (v > hi[k]) hi[k] = v; } g.boundingBox = new THREE.Box3(new THREE.Vector3(...lo), new THREE.Vector3(...hi)); g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere());
-    this.P = this.N = this.C = this.U = null; const m = new THREE.Mesh(g, mat); m.position.set(this.x, this.y || 0, this.z); m.scale.setScalar(1 / Q); m.updateMatrix(); m.matrixAutoUpdate = false; m.receiveShadow = true; const s = g.boundingSphere; m.userData.c = { x: this.x + s.center.x / Q, z: this.z + s.center.z / Q, r: s.radius / Q }; return m;
+    this.P = this.N = this.C = this.U = null; const m = new THREE.Mesh(g, mat); m.position.set(this.x, this.y || 0, this.z); m.scale.setScalar(1 / this.q); m.updateMatrix(); m.matrixAutoUpdate = false; m.receiveShadow = true; const s = g.boundingSphere; m.userData.c = { x: this.x + s.center.x / this.q, z: this.z + s.center.z / this.q, r: s.radius / this.q }; return m;
   }
 }
 /** Material option: where the shader used to read the place of a vertex from `position`, it has to go through the tile. */

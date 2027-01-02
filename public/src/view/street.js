@@ -12,8 +12,11 @@ import { PORT_GLSL, PORT_LINES } from './port.js';
 import { groundTextures, canvas, tex, soften } from './textures.js';
 
 export const KERB = { d: 1.65, h: .15 };
+/** Distance to the walls as the pavement sees it: where a low bridge or an open underpass takes over the ground there is no pavement. */
+const WALK = W.house.slice(); for (const d of W.decks) for (let i = 0; i < d.count; i++) { if (d.under ? d.C[i] < -.35 && !d.open[i] : d.C[i] > 2.5) continue; for (let o = -d.w - .3; o <= d.w + .3; o += CELL / 2) { const [x, z] = d.side(i, o), a = Math.floor((x - W.x0) / CELL), b = Math.floor((z - W.z0) / CELL); for (const [p, q] of [[a, b], [a + 1, b], [a, b + 1], [a + 1, b + 1]]) if (p >= 0 && q >= 0 && p < W.w && q < W.h) WALK[q * W.w + p] = 9 * FX; } }
+const walk1 = (x, z) => WALK[clamp(Math.round((z - W.z0) / CELL), 0, W.h - 1) * W.w + clamp(Math.round((x - W.x0) / CELL), 0, W.w - 1)] / FX;
 /** How far the pavement lifts whatever stands or drives here. */
-export const kerb = (x, z) => KERB.h * clamp((1.95 - W.wall(x, z)) / .5, 0, 1);
+export const kerb = (x, z) => (walk1(x, z) > 8.5 ? 0 : KERB.h * clamp((1.95 - W.wall(x, z)) / .5, 0, 1));
 /** The height that matters now: who stands on a bridge and who below it. Set it before asking for lift(). */
 export const stage = { y: 0 };
 /** Height of the road, pavement included, at a place. */
@@ -51,7 +54,7 @@ let wearTex; function wear() {
 
 /** Raised sidewalks: small cement tiles, cracked and missing here and there, following the distance field around every block. */
 export function kerbs(scene, lod) {
-  const UPN = [0, 1, 0], d = W.house, w = W.w, L = W.land, T = KERB.d, y = KERB.h, tiles = new Map(), hash = n => { const s = Math.sin(n * 127.1) * 43758.5; return s - Math.floor(s); };
+  const UPN = [0, 1, 0], d = WALK, w = W.w, L = W.land, T = KERB.d, y = KERB.h, tiles = new Map(), hash = n => { const s = Math.sin(n * 127.1) * 43758.5; return s - Math.floor(s); };
   const get = (x, z) => { const a = Math.floor(x / 90), b = Math.floor(z / 90), k = a * 4096 + b; let t = tiles.get(k); if (!t) tiles.set(k, (t = new Pack(a * 90 + 45, b * 90 + 45))); return t; }, top = (t, pts, n) => { const u = Math.floor(pts[0][0] / 3), v = Math.floor(pts[0][1] / 3); for (const p of pts) t.vert(p[0], y + L(p[0], p[1]), p[1], n, ONE, p[0] / 3 - u, p[1] / 3 - v); }, ONE = [1, 1, 1];
   const up = (x, z) => { const [a, b] = W.slope(x, z), l = hyp(a, 1, b); return [-a / l, 1 / l, -b / l]; }, F = T * FX, IN = -.35 * FX;
   for (let iz = 0; iz < W.h - 1; iz++) for (let ix = 0; ix < w - 1; ix++) {
@@ -76,8 +79,8 @@ export function kerbs(scene, lod) {
 /** Outline of every open piece of an underpass. */
 function runs(d) { const out = []; let a = -1; for (let i = 0; i <= d.count; i++) { if (d.open[i] && a < 0) a = i; if (!d.open[i] && a >= 0) { const L = [], R = []; for (let k = a; k < i; k++) { L.push(d.side(k, d.w + .15)); R.push(d.side(k, -d.w - .15)); } out.push([...L, ...R.reverse()]); a = -1; } } return out; }
 export function ground2(scene) {
-  const T = groundTextures.cache ??= groundTextures(), sx = W.w * CELL, sz = W.h * CELL, px = new Uint8Array(W.w * W.h * 2); for (let i = 0; i < W.house.length; i++) px[i * 2] = clamp((W.house[i] / FX + 1) / 6 * 255, 0, 255); { const cut = field(W.decks.flatMap(d => d.under ? runs(d) : []), W.x0, W.z0, W.w, W.h, CELL, 1); for (let i = 0; i < cut.length; i++) px[i * 2 + 1] = clamp((cut[i] / FX + 1) * 127.5, 0, 255); } /* second channel: where the street is open above an underpass */ const sdf = new THREE.DataTexture(px, W.w, W.h, THREE.RGFormat); sdf.unpackAlignment = 1; sdf.magFilter = sdf.minFilter = THREE.LinearFilter; sdf.needsUpdate = true;
-  const S = TOUCH ? 2048 : 4096, [c, g] = canvas(S, Math.round((S * sz) / sx)), k = S / sx, X = p => (p[0] - W.x0) * k, Y = p => (p[1] - W.z0) * k; g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height); g.lineJoin = 'round'; const off = (p, o) => p.map((q, i) => { const a = p[Math.max(0, i - 1)], b = p[Math.min(p.length - 1, i + 1)], l = hyp(b[0] - a[0], b[1] - a[1]) || 1; return [q[0] - (b[1] - a[1]) / l * o, q[1] + (b[0] - a[0]) / l * o]; });
+  const T = groundTextures.cache ??= groundTextures(), sx = W.w * CELL, sz = W.h * CELL, px = new Uint8Array(W.w * W.h * 2); for (let i = 0; i < W.house.length; i++) px[i * 2] = clamp((WALK[i] / FX + 1) / 6 * 255, 0, 255); { const cut = field(W.decks.flatMap(d => d.under ? runs(d) : []), W.x0, W.z0, W.w, W.h, CELL, 1); for (let i = 0; i < cut.length; i++) px[i * 2 + 1] = clamp((cut[i] / FX + 1) * 127.5, 0, 255); } /* second channel: where the street is open above an underpass */ const sdf = new THREE.DataTexture(px, W.w, W.h, THREE.RGFormat); sdf.unpackAlignment = 1; sdf.magFilter = sdf.minFilter = THREE.LinearFilter; sdf.needsUpdate = true;
+  const S = TOUCH ? 2048 : 4096, [c, g] = canvas(S, Math.round((S * sz) / sx)), k = S / sx, X = p => (p[0] - W.x0) * k, Y = p => (p[1] - W.z0) * k; g.fillStyle = '#f00000'; /* asphalt everywhere, cobbles only in Gouraud Street */ g.fillRect(0, 0, c.width, c.height); g.lineJoin = 'round'; const off = (p, o) => p.map((q, i) => { const a = p[Math.max(0, i - 1)], b = p[Math.min(p.length - 1, i + 1)], l = hyp(b[0] - a[0], b[1] - a[1]) || 1; return [q[0] - (b[1] - a[1]) / l * o, q[1] + (b[0] - a[0]) / l * o]; });
   const line = (p, wd, col, dash) => { g.strokeStyle = col; g.lineWidth = wd * k; g.setLineDash(dash ? dash.map(d => d * k) : []); g.beginPath(); p.forEach((q, i) => (i ? g.lineTo(X(q), Y(q)) : g.moveTo(X(q), Y(q)))); g.stroke(); }, order = ['lane', 'side', 'main', 'ramp', 'highway'];
   for (const o of order) for (const r of CITY.roads) if (r.c === o) line(r.p, r.w * 2 + 1.5, /^Gouraud/.test(r.n) ? '#000' : o === 'highway' ? '#f80000' : '#f00000');
   g.setLineDash([]); g.globalCompositeOperation = 'source-over'; for (const s of SHOPS) { g.fillStyle = '#f00000'; g.beginPath(); g.arc(X([s.x]), Y([0, s.z]), 14 * k, 0, 7); g.fill(); }
