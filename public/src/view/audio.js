@@ -7,7 +7,7 @@ export function startAudio() {
 }
 export function toggleMute() { muted = !muted; if (out) out.gain.value = muted ? 0 : .75; return muted; }
 export function quiet(q) { if (out && !muted) out.gain.setTargetAtTime(q ? 0 : .75, ctx.currentTime, .05); }
-const VOICE = { taxi: [40, .7, 620, 'sawtooth'], fancy: [58, 1.5, 1500, 'sawtooth'], suv: [54, .8, 760, 'triangle'], van: [34, .75, 560, 'square'], hummer: [27, .6, 460, 'sawtooth'], bus: [24, .55, 380, 'square'], tow: [28, .62, 430, 'sawtooth'], truck: [26, .58, 420, 'sawtooth'], scooter: [88, 1.25, 1250, 'square'] };
+const VOICE = { taxi: [40, .7, 620, 'sawtooth'], fancy: [58, 1.5, 1500, 'sawtooth'], suv: [54, .8, 760, 'triangle'], micra: [62, .85, 820, 'triangle'], batta: [44, 1.15, 980, 'sawtooth'], van: [34, .75, 560, 'square'], hummer: [27, .6, 460, 'sawtooth'], bus: [24, .55, 380, 'square'], tow: [28, .62, 430, 'sawtooth'], truck: [26, .58, 420, 'sawtooth'], scooter: [88, 1.25, 1250, 'square'] };
 export function engine(id, car, rev, load, vol, pan) {
   if (!ctx) return; let e = engines.get(id); const [f0, k, cut, type] = VOICE[car];
   if (!e) { if (vol < .01) return; e = { a: ctx.createOscillator(), b: ctx.createOscillator(), c: ctx.createOscillator(), n: ctx.createBufferSource(), ng: ctx.createGain(), f: ctx.createBiquadFilter(), g: ctx.createGain(), p: ctx.createStereoPanner() }; e.a.type = type; e.b.type = 'sawtooth'; e.c.type = 'triangle'; e.n.buffer = noise; e.n.loop = true; e.f.type = 'lowpass'; e.g.gain.value = 0; const w = ctx.createGain(); w.gain.value = .5; e.a.connect(w); e.b.connect(w); e.c.connect(w); e.n.connect(e.ng).connect(w); w.connect(e.f).connect(e.g).connect(e.p).connect(out); for (const o of [e.a, e.b, e.c, e.n]) o.start(); engines.set(id, e); }
@@ -42,6 +42,8 @@ export function fanfare(win) { if (!ctx) return; (win ? [0, 4, 7, 12, 7, 12, 16]
 /** The punch under every superpower. */
 export function impact(vol) { if (!ctx || vol < .03) return; tone(150, .55, vol * 1.2, 'sine', 28); burst(700, .6, .5, vol * .9, 'lowpass', 50); burst(3400, .7, .18, vol * .35); }
 export function whoosh(vol) { if (!ctx || vol < .03) return; burst(400, 1.2, .45, vol * .8, 'bandpass', 2600); }
+/** Tyres that will not see the end of the month. */
+export function screech(vol, d = 3) { if (!ctx || vol < .03) return; for (let t = 0; t < d; t += .3) { tone(780 + Math.random() * 160, .34, vol * .07, 'sawtooth', 640, t); tone(1130 + Math.random() * 120, .3, vol * .05, 'triangle', 900, t + .1); } burst(1700, 2.5, d, vol * .3, 'bandpass', 1300); }
 export function boing(vol) { if (!ctx || vol < .03) return; tone(140, .5, vol * .4, 'triangle', 620); tone(280, .5, vol * .2, 'sine', 1240); }
 
 /** Rain on roofs and metal: one loop of noise, softer under a bridge. */
