@@ -4,7 +4,7 @@ import { clamp, hyp, rng } from './util.js';
 import { WORLD as W, LAYOUT, PROP_TYPES, SHOPS } from './world.js';
 import { CARS, CAR_IDS, PARKED, BARRIER } from './cars.js';
 import { makeBody, drive, hitWalls, hitCars, fwd, speed } from './physics.js';
-import { makeBrain, aiInput } from './ai.js';
+import { makeBrain, DRIVERS, aiInput } from './ai.js';
 
 export const DT = 1 / 60;
 export const RULES = { rain: .87, // grip on a wet road
@@ -17,7 +17,7 @@ export function createMatch(opts) {
   const mid = L.spawns[Math.floor(R() * order.length)], far = i => hyp(L.spawns[i].x - mid.x, (L.spawns[i].z - mid.z) * 1.6); order.sort((a, b) => far(a) - far(b)); order.length = Math.min(order.length, opts.players.length + 4);
   for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
   const m = { t: 0, R, grip: opts.rain ? RULES.rain : 1, cars: [], parked: [], byId: {}, coins: [], events: [], clouds: [], melons: [], orders: [], over: false, winner: null, shops: SHOPS.map(s => ({ ...s, user: null, ready: 0, progress: 0 })), props: L.props.map(p => ({ ...p, g: W.at(p.x, p.z), alive: true })) };
-  let bot = Math.floor(R() * 7);
+  let bot = Math.floor(R() * DRIVERS.length);
   opts.players.forEach((p, i) => {
     const spec = CARS[p.car], s = L.spawns[order[i % order.length]], brain = p.human ? null : makeBrain(bot++);
     const c = { id: 'c' + i, car: p.car, spec, human: !!p.human, name: p.name || (brain ? brain.who.name : 'You'), color: p.color ?? i, b: makeBody(spec, s.x, s.z, s.h, W.at(s.x, s.z)), hp: 100, tokens: 0, charge: .35, active: null, dead: false, brain,

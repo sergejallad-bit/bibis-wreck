@@ -56,9 +56,13 @@ function setup() {
 function resize() { stale = false; const w = VW(), h = VH(), d = density(w, h, quality) * res; document.documentElement.classList.toggle('turned', turned()); document.documentElement.style.setProperty('--vw', w / 100 + 'px'); document.documentElement.style.setProperty('--vh', h / 100 + 'px'); renderer.setPixelRatio(d); renderer.setSize(w, h, false); composer.setPixelRatio(d); composer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); for (const p of [fx.smoke, fx.spark]) p.mat.uniforms.h.value = h * d / (2 * Math.tan(camera.fov * Math.PI / 360)); }
 
 // ---------- menu ----------
+/** Cars in a round, yours included. Ten at most. */
+const MOST = 10, field = () => clamp(Math.round(+store.get('field', MOST)) || MOST, 2, MOST);
+function tellField() { const n = field() - 1; $('others').textContent = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'][n]; }
 function buildMenu() {
   $('cars').innerHTML = CAR_IDS.map(id => `<button role="radio" aria-checked="${id === pick}" data-car="${id}"><img src="cars/${id}.webp" alt="" width="480" height="270" draggable="false"><span>${CARS[id].name}</span></button>`).join('');
   tell(); $('cars').onclick = e => { const b = e.target.closest('[data-car]'); if (b) choose(b.dataset.car); }; $('cars').querySelector('[aria-checked=true]').scrollIntoView({ block: 'center' });
+  $('field').value = field(); $('field').onchange = e => { store.set('field', e.target.value); tellField(); }; tellField();
   $('sky').value = store.get('sky', ''); $('sky').onchange = e => store.set('sky', e.target.value); $('quality').value = quality; $('quality').onchange = e => { quality = +e.target.value; setLevel(0); for (const k in tried) delete tried[k]; store.set('q2', quality); setup(); stale = true; };
   const sheet = (b, s, ok) => { $(b).onclick = () => { $(s).hidden = false; $(ok).focus(); }; $(ok).onclick = () => { $(s).hidden = true; }; }; sheet('how', 'brief', 'gotit'); sheet('gear', 'setup', 'setok');
   $('start').onclick = start; $('about').onclick = startDemo; $('demoback').onclick = toMenu; $('demogo').onclick = start; $('again').onclick = start; $('resume').onclick = () => pause(false); for (const b of ['quit', 'other']) $(b).onclick = toMenu; $('watch').onclick = () => { $('end').hidden = true; mode = 'watch'; };
@@ -94,14 +98,14 @@ function demoInput() { const D = DEMO[me.spec.power]; if (demoT < 1.6) me.charge
 
 function newMatch(demo, seed = (Math.random() * 1e9) | 0, cast = null) {
   for (const v of views.values()) v.dispose(); for (const v of parkedViews.values()) v.dispose(); views.clear(); parkedViews.clear(); fx.resetProps(); show.clear(); auto = null; if (showcase) { showcase.dispose(); showcase = null; }
-  const mix = a => a.map(v => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map(v => v[1]), rest = CAR_IDS.filter(c => c !== pick), others = mix(rest).slice(0, 7); const used = { [pick]: 1 };
+  const mix = a => a.map(v => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map(v => v[1]), rest = CAR_IDS.filter(c => c !== pick), others = [...mix(rest), ...mix(rest)].slice(0, field() - 1); const used = { [pick]: 1 };
   const players = cast || [{ car: pick, human: true, name: 'You', color: 0 }, ...others.map(c => ({ car: c, color: (used[c] = (used[c] ?? 0) + 1) - 1 + (c === pick ? 0 : 1) }))];
   const mood = demo || cast ? 'golden' : nextMood(force || store.get('sky', ''), +store.get('turn', 0)); if (!demo && !cast && !MOODS[force || store.get('sky', '')]) store.set('turn', +store.get('turn', 0) + 1); if (sky.name !== mood || sky.at > 0) sky.set(mood); match = createMatch({ seed, players, rain: sky.wet }); me = match.byId.c0;
   for (const c of match.cars) { const v = new CarView(c.car, c.color); v.prev = snap(c.b); if (!demo) scene.add(v.root); views.set(c.id, v); }
   for (const c of match.parked) { const v = new CarView('parked', c.v); v.prev = snap(c.b); v.update(c.b, 0, 0, groundOf(c.b)); scene.add(v.root); parkedViews.set(c.id, v); }
   if (demo) { setShowcase(); return; }
   cam.h = me.b.h; cam.x = me.b.x - Math.cos(cam.h) * 9; cam.z = me.b.z - Math.sin(cam.h) * 9; cam.y = me.b.g + 3; cam.gr = cam.fy = me.b.g; cam.sl = cam.sb = 0; cam.shake = 0;
-  $('rivals').innerHTML = match.cars.map(c => `<div id="r-${c.id}" class="${c === me ? 'me' : ''}">${esc(c.name)}<i></i></div>`).join(''); $('labels').innerHTML = match.cars.filter(c => c !== me).map(c => `<div class="tag" id="t-${c.id}"><span></span>${esc(c.name)}<em></em><i></i></div>`).join(''); $('feed').innerHTML = ''; $('pic').innerHTML = ICON[me.spec.power]; $('pname').textContent = me.spec.powerName; $('myname').textContent = me.spec.name; hudCache.clear(); acc = 0;
+  $('rivals').style.setProperty('--n', match.cars.length); $('rivals').innerHTML = match.cars.map(c => `<div id="r-${c.id}" class="${c === me ? 'me' : ''}">${esc(c.name)}<i></i></div>`).join(''); $('labels').innerHTML = match.cars.filter(c => c !== me).map(c => `<div class="tag" id="t-${c.id}"><span></span>${esc(c.name)}<em></em><i></i></div>`).join(''); $('feed').innerHTML = ''; $('pic').innerHTML = ICON[me.spec.power]; $('pname').textContent = me.spec.powerName; $('myname').textContent = me.spec.name; hudCache.clear(); acc = 0;
 }
 const groundOf = b => { const y = (b.g || 0) + .6; return (x, z) => lift(x, z, y); }; // the road as this car knows it: the bridge, or the street below
 const snap = b => ({ x: b.x, z: b.z, h: b.h, y: b.y, g: b.g, roll: b.roll, pitch: b.pitch });

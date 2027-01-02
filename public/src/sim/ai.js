@@ -11,6 +11,8 @@ export const DRIVERS = [
   { name: 'Toufic Ebn 3amme', trait: 'hunter', skill: .86, greed: .35, fear: .12, says: { hit: ['Rou2, ma ma3e daftar.', 'Zammoure m3attal, sorry!'], hurt: ['Hayde ajar!'], kill: ['Kenet 7amra?'] } },
   { name: 'Madame Colette', trait: 'grudge', skill: .95, greed: .3, fear: .35, says: { hit: ['Pardon, chéri.', '3ende maw3ed coiffeur!'], hurt: ['Dafiré!'], kill: ['Bonjour, ça va, bye.'] } },
   { name: 'Georges el Moteur', trait: 'planner', skill: .9, greed: .8, fear: .4, says: { hit: ['Khamse ampère waja3!', 'Khelis eshterakak.'], hurt: ['Ra7et el kahraba!'], kill: ['Taffayna el daw.'] } },
+  { name: 'Jeddo Mitri', trait: 'grudge', skill: .88, greed: .4, fear: .2, says: { hit: ['Ana bsou2 men abel ma tekhla2!', 'Ya 3ayb el shoum!'], hurt: ['Hayde sayyara aslan ma btenkeser.'], kill: ['Yalla, 3al bet.'] } },
+  { name: 'Karim el Influencer', trait: 'coward', skill: .93, greed: .6, fear: .5, says: { hit: ['Sawwartouwa?', 'Hayde 3al story!'], hurt: ['Ma tsawwrouni hek!'], kill: ['Ma tensa el like.'] } },
 ];
 
 export function makeBrain(i) { return { who: DRIVERS[i % DRIVERS.length], goal: null, target: null, path: null, pi: 0, think: 0, stuck: 0, back: 0, backSteer: 0, mode: 'hunt', loop: 0 }; }
