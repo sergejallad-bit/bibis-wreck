@@ -21,13 +21,13 @@ export const CARS = {
   },
   micra: {
     name: 'Sayyart el Mama', mass: 980, hl: 1.89, hw: .84, ht: 1.52, base: 2.45,
-    accel: 17, top: 30.5, brake: 25, grip: 17.5, steer: .62, armor: 1.15, nose: 1.15,
+    accel: 17, top: 30.5, brake: 25, grip: 17.5, steer: .62, armor: .97, nose: 1.12,
     power: 'nosee', powerName: 'Ma Sheftak!', powerText: 'For 5 seconds you drive as if nobody is there. Nothing hurts you, and every car you touch goes flying.',
-    cooldown: 19, duration: 5, bars: { Speed: 3, Armour: 2, Agility: 5, Punch: 2 },
+    cooldown: 20, duration: 5, bars: { Speed: 3, Armour: 1, Agility: 5, Punch: 2 },
   },
   batta: {
     name: 'El Batta', mass: 1180, hl: 2.16, hw: .84, ht: 1.38, base: 2.57,
-    accel: 19, top: 33, brake: 24, grip: 15.5, steer: .64, armor: .95, nose: 1.2,
+    accel: 19, top: 33, brake: 24, grip: 15.5, steer: .64, armor: 1.03, nose: 1.18,
     power: 'spin', powerName: 'Tashfit!', powerText: 'For 3 seconds the car spins like a top in a cloud of tyre smoke. You steer the top, and everybody it reaches is thrown away.',
     cooldown: 16, duration: 3, bars: { Speed: 4, Armour: 2, Agility: 4, Punch: 3 },
   },

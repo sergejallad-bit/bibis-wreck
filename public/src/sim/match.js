@@ -8,7 +8,7 @@ import { makeBrain, aiInput } from './ai.js';
 
 export const DT = 1 / 60;
 export const RULES = { rain: .87, // grip on a wet road
-  dmg: .34, wall: .22, maxHit: 48, wreckStays: 22, lastLegs: 34, burnDown: 1.25, desperate: 1.35, resetWait: 4, closing: 420, tokensPerWreck: 5, coinCount: 38, coinBack: 14, repairTime: 4, repairHeal: 60, repairWait: 14, priceStart: 3, priceStep: 2, boostPrice: 3, order: 6, nosee: 10, spin: 9, hackFrom: 45, hackTo: 85, hackWarn: 2, hackReach: 11, creditTime: 7, aiVsHuman: .8 };
+  dmg: .34, wall: .22, maxHit: 48, wreckStays: 22, lastLegs: 34, burnDown: 1.25, desperate: 1.35, resetWait: 4, closing: 420, tokensPerWreck: 5, coinCount: 38, coinBack: 14, repairTime: 4, repairHeal: 60, repairWait: 14, priceStart: 3, priceStep: 2, boostPrice: 3, order: 6, nosee: 8, spin: 10, hackFrom: 45, hackTo: 85, hackWarn: 2, hackReach: 11, creditTime: 7, aiVsHuman: .8 };
 
 /** opts: {seed, players:[{car, human?, name?, color}]} */
 export function createMatch(opts) {

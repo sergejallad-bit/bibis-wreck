@@ -31,8 +31,8 @@ function fingers() { // the hand that says: wait
 }
 
 function notLooking() { // both hands over the eyes: officially, nothing happened
-  const S = '#d9a57e', k = new Kit(), b = (r, c, at, scale) => k.ball(r, 'trim', c, at, { scale }); b(.75, S, [0, 1.1, 0], [.92, 1.12, .9]); b(.8, '#24406e', [-.08, 1.5, 0], [.95, .72, .95]); k.box(.7, .07, .8, 'trim', '#1b3050', [-.85, 1.48, 0]); b(.16, S, [.72, .98, 0], [1.1, .9, 1]); k.box(.06, .07, .42, 'trim', '#8a2f2a', [.62, .62, 0]);
-  for (const s of [-1, 1]) { b(.2, S, [0, 1.1, s * .7], [.7, 1.2, .5]); b(.25, S, [.72, 1.2, s * .38], [.55, .9, 1]); for (let i = 0; i < 4; i++) k.put(new THREE.CapsuleGeometry(.07, .3, 3, 8), 'trim', S, { at: [.76 - i * .01, 1.38 - i * .125, s * .2], rot: [Math.PI / 2, 0, 0] }); k.cyl(.14, .19, .9, 'trim', S, [.5, .72, s * .74], { rot: [s * .45, 0, -.35] }); k.cyl(.24, .27, .4, 'trim', '#b8433a', [.3, .28, s * .96], { rot: [s * .45, 0, -.35] }); } k.cyl(.3, .36, .4, 'trim', S, [0, .25, 0]); k.cyl(.7, .8, .3, 'trim', '#b8433a', [0, .02, 0]); return k.finish().body.trim;
+  const S = '#bd7f52', P = '#f6d2ae', k = new Kit(), b = (r, c, at, scale) => k.ball(r, 'trim', c, at, { scale }); b(.75, S, [0, 1.1, 0], [.92, 1.12, .9]); b(.8, '#24406e', [-.08, 1.5, 0], [.95, .72, .95]); k.box(.7, .07, .8, 'trim', '#1b3050', [-.85, 1.48, 0]); b(.16, S, [.72, .98, 0], [1.1, .9, 1]); k.box(.06, .07, .42, 'trim', '#8a2f2a', [.62, .62, 0]);
+  for (const s of [-1, 1]) { b(.2, S, [0, 1.1, s * .7], [.7, 1.2, .5]); b(.25, P, [.72, 1.2, s * .38], [.55, .9, 1]); for (let i = 0; i < 4; i++) k.put(new THREE.CapsuleGeometry(.07, .3, 3, 8), 'trim', i % 2 ? P : '#e8bd94', { at: [.76 - i * .01, 1.38 - i * .125, s * .2], rot: [Math.PI / 2, 0, 0] }); k.cyl(.14, .19, .9, 'trim', P, [.5, .72, s * .74], { rot: [s * .45, 0, -.35] }); k.cyl(.24, .27, .4, 'trim', '#b8433a', [.3, .28, s * .96], { rot: [s * .45, 0, -.35] }); } k.cyl(.3, .36, .4, 'trim', S, [0, .25, 0]); k.cyl(.7, .8, .3, 'trim', '#b8433a', [0, .02, 0]); return k.finish().body.trim;
 }
 function duck() { const k = new Kit(); rubberDuck(k, [0, .75, 0], .9); return k.finish().body.trim; }
 
