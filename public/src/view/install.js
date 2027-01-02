@@ -8,7 +8,7 @@ const IPHONE = /iPhone|iPad|iPod/.test(UA) || (/Macintosh/.test(UA) && navigator
 /** Loads the page again when the server has a newer version, at most once for each. Returns whether it does. */
 export async function renew(before) {
   if (!VERSION) return false; let v; try { const r = await fetch('/files.json', { cache: 'no-store' }); if (!r.ok) return false; v = (await r.json()).v; } catch { return false; }
-  if (!v || v === VERSION) return false; try { if (sessionStorage.getItem('bw-renewed') === v) return false; sessionStorage.setItem('bw-renewed', v); } catch { return false; } if (before && before() === false) { sessionStorage.removeItem('bw-renewed'); return false; } location.reload(); return true;
+  if (!v || v === VERSION) return false; try { if (sessionStorage.getItem('bw-renewed') === v) return false; sessionStorage.setItem('bw-renewed', v); } catch { return false; } if (before && before() === false) { sessionStorage.removeItem('bw-renewed'); return false; } window.bwRenew = true; location.reload(); return true; // no question from the browser
 }
 /** idle(): nobody is driving, waiting in a room or typing, so the page may load again. */
 export function setupInstall(idle) {
