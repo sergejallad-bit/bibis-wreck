@@ -119,8 +119,8 @@ function goBack() { if (mode === 'demo' || !$('end').hidden) toMenu(); else if (
 const away = () => !$('pause').hidden || !$('exit').hidden;
 // closing or loading the page again in the middle of a drive: the browser asks, in its own words
 addEventListener('beforeunload', e => { if (mode !== 'menu' && mode !== 'demo' && !me.dead && $('end').hidden && !window.bwRenew) e.preventDefault(); });
-// on a phone in full screen, the first Back only leaves the full screen
-document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && !document.hidden) askLeave(); });
+// on a phone in full screen, the first Back only leaves the full screen. Not when the game itself leaves it for a moment to get rid of an empty bar
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) setTimeout(() => { if (!document.fullscreenElement && !document.hidden) askLeave(); }, 500); });
 let count = 0, pausedFrom = 'play';
 
 // ---------- live demonstration of a superpower, played by the real rules ----------
