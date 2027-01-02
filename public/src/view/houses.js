@@ -42,7 +42,7 @@ export function split(list, R) {
 
 // ---------- what kind of house ----------
 const RENEW = soft(L(['#a3c9ae', '#6fbab6', '#a5bedb', '#d9a097', '#e9dec6', '#d6aa52', '#b56c4e', '#63656b', '#e8e4da', '#c9b2c4', '#b9c4a0', '#e3c9a4'])), AGED = soft(L(['#c9b592', '#b9a684', '#c7a68f', '#b5a396', '#c6b77f', '#b3b7a6', '#d0c4a8', '#a9a294', '#bfa27a', '#9fb0a4', '#c2958a', '#d3c9b6'])), CONC = soft(L(['#c9c3b4', '#b9b4a7', '#d3cab6', '#c4b79c', '#aeb0aa', '#d9d2c2', '#bfae94'])), NEW = L(['#e4e1d9', '#d8d3c6', '#cdbfa3', '#c9c8c2', '#e9e6df', '#a9a69e', '#ece9e2', '#d6ccb8', '#dcd7cb', '#5b5c5f']);
-/** Every building near the streets gets the height that was measured there, and a red roof where the satellite saw one. */
+/** Every building near the streets gets the height that data/skyline.js has there, and a red roof where the satellite saw one. */
 const SPOT = new Map(); for (let i = 0; i < TALL.length; i += 4) { const k = Math.floor(TALL[i] / 30) + ',' + Math.floor(TALL[i + 1] / 30); (SPOT.get(k) || SPOT.set(k, []).get(k)).push(i); }
 const within = (p, x, z) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };
 function measured(Q) {
