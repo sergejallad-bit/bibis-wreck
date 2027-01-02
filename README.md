@@ -49,9 +49,17 @@ The streets inside the green zone (George Haddad Avenue to the river, Charles He
     npm run handling    # how each car accelerates, brakes and turns
     npm run play        # plays the real page in headless Chrome (set CHROME to your Chrome program)
 
+
+## Buildings
+
+- `tools/build_skyline.py` writes `public/src/data/skyline.js`: measured heights and red roofs for every house in the game, and plain outlines of the city around it.
+- `tools/bake/` models every piece of a facade (arches, shutters, shop fronts, balconies' doors, bare sides) as real geometry, and renders it once with soft shadows into `public/facades/*.webp`. `node tools/bake/bake.mjs` renders all pieces (about 8 minutes); add names to render only some, as a test, into `shots/`. The list of pieces is `public/src/view/modules.js`.
+- `public/src/view/skin.js` draws a whole column of windows as one rectangle. The shader picks another variant, paint, open or closed shutters, wear and lit windows for every window.
+- `public/src/view/houses.js` decides what each house is (`character()`): old and worn, renovated, or modern, by its height, roof and street. `KNOWN` holds the real buildings. Balconies, cornices, brackets and shops are real geometry near the camera.
+- `public/src/view/places.js` has the mosque and the stairs.
 ## Credits
 
-Street plan and building outlines © OpenStreetMap contributors, available under the [Open Database License](https://opendatacommons.org/licenses/odbl/), via [Overture Maps Foundation](https://overturemaps.org). Building heights and facades are invented, the highway is simplified, and three small lanes (Shortcut A, Garage West, Garage East) do not exist in real life. Real places of worship appear only as scenery.
+Street plan and building outlines © OpenStreetMap contributors, available under the [Open Database License](https://opendatacommons.org/licenses/odbl/), via [Overture Maps Foundation](https://overturemaps.org). Building heights come from [GlobalBuildingAtlas](https://github.com/zhu-xlab/GlobalBuildingAtlas) (TU Munich, **CC BY-NC 4.0: replace them before the game is ever sold**), corrected against known buildings. Red tile roofs were found in Copernicus Sentinel-2 pictures (contains modified Copernicus Sentinel data). House fronts are invented, except for a few modelled by hand after photos. Real places of worship appear only as scenery.
 
 ## How damage works
 

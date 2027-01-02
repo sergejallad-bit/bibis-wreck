@@ -6,8 +6,8 @@ import { Face, lin, mul, LIFT } from './face.js';
 import { WEAR } from './pack.js';
 
 const tint = (g, c) => { const n = g.attributes.position.count, a = new Float32Array(n * 3), k = lin(c); for (let i = 0; i < n; i++) a.set(k, i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g.index ? g.toNonIndexed() : g; };
-/** The blue-domed mosque where Gouraud Street points to, in the west: scenery far outside the streets one can drive. */
-export const MOSQUE = [-1266, 200];
+/** The blue-domed mosque where Gouraud Street points to, in the west: scenery far outside the streets one can drive (30 m north of its real place, so that the street still frames it). */
+export const MOSQUE = [-1266, 170];
 export function mosque(scene) {
   const P = [], add = (g, x, y, z, c, ry = 0) => { if (ry) g.rotateY(ry); g.translate(x, y, z); P.push(tint(g, c)); }, box = (w, h, d, x, y, z, c) => add(new THREE.BoxGeometry(w, h, d), x, y + h / 2, z, c), S = '#c79a62', D = '#b4864f', B = '#3f83a8', G = '#d9b04a';
   box(46, 21, 46, 0, 0, 0, S); box(47.4, 1.2, 47.4, 0, 20.4, 0, D); box(34, 6, 34, 0, 21, 0, S); box(35, .9, 35, 0, 26.6, 0, D); for (let i = -7; i <= 7; i++) for (const s of [-1, 1]) { box(1.3, 1.5, .8, i * 3.1, 21.6, s * 23.2, S); box(.8, 1.5, 1.3, s * 23.2, 21.6, i * 3.1, S); }
@@ -20,9 +20,9 @@ export function mosque(scene) {
 
 /** The long stone stairs up to Achrafieh: worn steps in flights, iron frames with lanterns overhead, a rail in the middle and painted walls. */
 export function stairs(B, [x, z], { trees, pots, people, bushes }, R, paperUv) {
-  const n0 = pots.length, p0 = people.length; LIFT.y = W.land(x, z - 1); WEAR.v = 80; const F = new Face([x - 5.6, z], [1, 0], [0, -1], B); F.r = [1, 0]; F.R = [1, 0, 0]; F.L = [-1, 0, 0]; const st = lin('#a08a6a'), a = .8, b = 10.4, iron = lin('#3c3530'), steel = lin('#8f8d88'); let y = 0, d = -.5; const top = [];
+  const n0 = pots.length, p0 = people.length; LIFT.y = W.land(x, z - 1); WEAR.v = 80; const F = new Face([x + 5.6, z], [-1, 0], [0, -1], B), st = lin('#a08a6a'), a = .8, b = 10.4, iron = lin('#3c3530'), steel = lin('#8f8d88'); let y = .03, d = 2.6; const top = [];
   const tread = (w, k) => { F.B.stone.quad(F.p(a, y, d), F.p(b, y, d), F.p(b, y, d - w), F.p(a, y, d - w), [0, 1, 0], [a * .28, d * .28, b * .28, (d + w) * .28], mul(st, k)); d -= w; };
-  for (let f = 0; f < 6; f++) { const from = [y, d]; for (let i = 0; i < 11; i++) { const k = .82 + R() * .3; F.B.stone.quad(F.p(a, y, d), F.p(b, y, d), F.p(b, y + .165, d), F.p(a, y + .165, d), [0, 0, -1], [a * .28, .02, b * .28, .066], mul(st, k * .62)); y += .165; F.box('stone', a, b, y - .04, y, d - .02, d + .035, mul(st, k * 1.05)); tread(.34, k); } top.push([from, [y, d]]); tread(f < 5 ? 1.9 : 6, .9 + R() * .15); }
+  tread(3.1, .9); for (let f = 0; f < 6; f++) { const from = [y, d]; for (let i = 0; i < 11; i++) { const k = .82 + R() * .3; F.B.stone.quad(F.p(a, y, d), F.p(b, y, d), F.p(b, y + .165, d), F.p(a, y + .165, d), [0, 0, -1], [a * .28, .02, b * .28, .066], mul(st, k * .62)); y += .165; F.box('stone', a, b, y - .04, y, d - .02, d + .035, mul(st, k * 1.05)); tread(.34, k); } top.push([from, [y, d]]); tread(f < 5 ? 1.9 : 6, .9 + R() * .15); }
   // a double rail in the middle of every flight
   for (const [[y0, d0], [y1, d1]] of top) for (const X of [5.25, 5.85]) { const bar = h => { const n = 6; for (let i = 0; i < n; i++) { const s = i / n, t = (i + 1) / n, A = y0 + (y1 - y0) * s + h, C = y0 + (y1 - y0) * t + h, D0 = d0 + (d1 - d0) * s, D1 = d0 + (d1 - d0) * t; for (const [u, v] of [[-.035, .035]]) { F.B.metal.quad(F.p(X + u, A + .03, D0), F.p(X + v, A + .03, D0), F.p(X + v, C + .03, D1), F.p(X + u, C + .03, D1), [0, .9, -.4], [0, 0, 1, 1], steel); F.B.metal.quad(F.p(X + u, A - .03, D0), F.p(X + v, A - .03, D0), F.p(X + v, A + .03, D0), F.p(X + u, A + .03, D0), F.N, [0, 0, 1, 1], steel); for (const q of [u, v]) F.B.cloth.quad(F.p(X + q, A - .03, D0), F.p(X + q, C - .03, D1), F.p(X + q, C + .03, D1), F.p(X + q, A + .03, D0), q < 0 ? F.L : F.R, [0, 0, 1, 1], steel); } } }; bar(.95); bar(.5); for (const t of [0, .5, 1]) F.box('metal', X - .035, X + .035, y0 + (y1 - y0) * t, y0 + (y1 - y0) * t + .97, d0 + (d1 - d0) * t - .035, d0 + (d1 - d0) * t + .035, steel, true); }
   // walls on both sides, painted below, with a stone coping
