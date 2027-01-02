@@ -32,21 +32,22 @@ Gamepads work too. On a phone, the left thumb steers and the right thumb drives 
 - `public/src/data/city.js` the street plan, made by `tools/build_city.py`.
 - `public/vendor/` three.js r180 (MIT licence).
 
-## Playing with friends
+## Playing online
 
-`npm install`, then `npm start`, serves the game with private rooms on port 8080. The same pages without this server (the single-player link) simply do not show the "Play with friends" button.
+`npm install`, then `npm start`, serves the game with its rooms on port 8080. The same pages without this server (the single-player link) simply do not show the "Play online" button.
 
 - `server/room.js` is one room: who is in it, and the real match. It runs `sim/` 63 steps a second and sends the cars every third step. `server/index.js` hands out the files and guards the door (limits per address, no other websites).
 - `public/src/net/mirror.js` is the match as one browser sees it. It looks like any other match to `view/`, drives all cars ahead of the server with the same physics (`handle`, `knock`, `tug` in `sim/match.js`), starts again from every server message and lets the difference fade out. Dents, health, bolts and wrecks only ever come from the server.
 - `public/src/net/wire.js` lists everything that travels. **When you add a power:** put what it does to the driving into `handle()`, add new fields of a car that `handle()` or the screen needs to `CARF`, and new lists of loose things to `LISTS`. Report effects as events.
-- Somebody who loses the connection keeps their car for 90 seconds while a computer driver holds the wheel. Who opens the link in the middle of a round gets the car of a computer driver.
-- Tests: `node tests/round.mjs` (a whole round, every screen must agree, 20 s), `node tests/online.mjs 10 40 60 25 250` (ten friends; seconds, delay, jitter and stalls in ms), `node tests/friends.mjs` (two real pages, one on a phone, about 100 s).
+- Somebody who loses the connection keeps their car for 90 seconds while a computer driver holds the wheel. Who opens the link in the middle of a round gets the car of a computer driver, unless they were already in that round: then they get their own car back, or wait in the room if it is wrecked.
+- A room is private (only with the link) or public (in the list everybody sees, and anybody inside may start the round). `server/words.js` keeps the plainest insults out of public names; the host can remove people.
+- Tests: `node tests/rooms.mjs` (joining, leaving, coming back and the list, 10 s), `node tests/round.mjs` (a whole round, every screen must agree, 20 s), `node tests/online.mjs 10 40 60 25 250` (ten friends; seconds, delay, jitter and stalls in ms), `node tests/friends.mjs` (two real pages, one on a phone, about 100 s).
 
 ### Putting it online
 
 1. At [Hetzner Cloud](https://console.hetzner.cloud) make a server: a place in Germany, Ubuntu 26.04, the smallest shared plan (1 CPU and 1 GB are enough for several full rooms).
 2. Paste the contents of `deploy/cloud-config.yaml` into the field "Cloud config" and create it.
-3. After about five minutes the game answers at the server's number with dashes, for example `https://203-0-113-7.sslip.io`. With a domain of your own: point it at the server and change `deploy/.env` in `/opt/bibis-wreck`.
+3. After about five minutes the game answers at the server's number with dashes, for example `https://203-0-113-7.sslip.io`. With a domain of your own: add A records for `@` and `www` with the server's number at the place that sold it, and write the name after `DOMAIN` in `deploy/compose.yaml`. The server takes it from `main` by itself, and the first address keeps working.
 
 The server looks for a new version of `main` every five minutes and takes it as soon as nobody is playing.
 
@@ -57,9 +58,16 @@ The streets inside the green zone (George Haddad Avenue to the river, Charles He
 - `sim/ground.js`: street heights, bridges and underpasses. `sim/world.js`: collisions on every level.
 - `view/roads.js`: lines, crossings, barriers, gantries, name plates. `view/bridges.js`: everything on another level. `view/pack.js`: small vertices, so that the whole map fits in memory.
 
+## Graphics settings
+
+Fastest (-1), Light (0), Balanced (1) and Rich (2), stored as `bw-q2`. `guess()` in `view/device.js` picks the first one from the name of the graphics chip. `pace()` in `view/main.js` measures the menu for two seconds and goes down a setting when it is slow; `adapt()` does the same during a round, after it has lowered sharpness and view distance.
+
+- `view/lean.js` is Fastest: shorter light sums (in shader code: `#ifdef ${LEAN}`), city shadows drawn once every 16 m, one step to the screen. When you write a new material with many texture lookups, give it a short version there too.
+- `node tests/shot.mjs tests/slow.mjs` with `PHONE=1` plays pretended frame times and checks that slow phones go down and fast ones do not.
+
 ## Tests
 
-`node tests/roads.mjs` looks for walls, trees, narrow places and dead ends on every street and bridge; `node tests/drive.mjs taxi` (or `bus 0 2` for half of it) drives every street both ways. `node tests/shot.mjs tests/drawn.mjs` compares the picture with the collisions: walls, fences and houses drawn where cars can drive (three harmless places are left: two bridge posts and a sign). Run all three after every change to the map, the houses or the port. `node tests/decks.mjs` drives every bridge and underpass both ways. `node tests/coins.mjs` checks that every street and bridge has a bolt nearby and that every hiding place can be reached. `node tests/shot.mjs tests/watch.mjs` loses on purpose and watches the rest. `node tests/shot.mjs tests/sky.mjs` starts every sky. `node tests/shot.mjs tests/sound.mjs` listens after losing, pausing and changing the car.
+`node tests/roads.mjs` looks for walls, trees, narrow places and dead ends on every street and bridge; `node tests/drive.mjs taxi` (or `bus 0 2` for half of it) drives every street both ways. `node tests/shot.mjs tests/drawn.mjs` compares the picture with the collisions: walls, fences and houses drawn where cars can drive (three harmless places are left: two bridge posts and a sign). Run all three after every change to the map, the houses or the port. `node tests/decks.mjs` drives every bridge and underpass both ways. `node tests/coins.mjs` checks that every street and bridge has a bolt nearby and that every hiding place can be reached. `node tests/shot.mjs tests/watch.mjs` loses on purpose and watches the rest. `node tests/shot.mjs tests/sky.mjs` starts every sky. `node tests/shot.mjs tests/sound.mjs` listens after losing, pausing and changing the car. `PHONE=1 W=435 H=200 node tests/shot.mjs tests/black.mjs` puts broken pixels into the picture and checks that they do not turn it black (`view/solid.js`).
 
 
     npm install

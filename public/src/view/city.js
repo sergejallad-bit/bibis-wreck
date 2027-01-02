@@ -16,19 +16,24 @@ import { leafMat, gardenTree, bush, climber, potPlant } from './trees.js';
 import { stairs, mosque, MOSQUE } from './places.js';
 import { roads, medians } from './roads.js';
 import { port, portHouses, isPort } from './port.js';
+import { lean, LEAN } from './lean.js';
 import { noise, poles, kerbs, ground2, streetLife } from './street.js';
 export { KERB, kerb } from './street.js';
 
 /** Small things far away are switched off; see lod() */
 const LOD = [];
-let shed = 0; export function lod(x, z, k = 1) { shed++; for (const o of LOD) { const d = hyp(o.x - x, o.z - z); o.m.visible = d < o.far * k && d >= (o.near || 0) * k; if (!o.drop) continue; if (o.m.visible) o.at = shed; else if (o.at && shed - o.at > 12 && d > o.far * k + 60) { o.at = 0; o.m.geometry.dispose(); } } }
+let shed = 0; const CELLS = new Map();
+export function lod(x, z, k = 1) { shed++; for (const c of CELLS.values()) c.visible = false; for (const o of LOD) { const d = hyp(o.x - x, o.z - z); o.m.visible = d < o.far * k && d >= (o.near || 0) * k; if (o.rough) o.m.geometry = d > 150 * k + 60 ? o.rough : o.fine; if (o.m.visible && o.cell) o.cell.visible = true; if (!o.drop) continue; if (o.m.visible) o.at = shed; else if (o.at && shed - o.at > 12 && d > o.far * k + 60) { o.at = 0; o.m.geometry.dispose(); } } }
+
+/** The city never moves. Its thousands of pieces go into groups by place, which are skipped as a whole when nothing in them is near enough, and whose places are not worked out again for every picture. */
+function settle(scene) { for (const o of LOD) { if (o.m.parent !== scene) continue; const k = Math.floor(o.x / 160) + ',' + Math.floor(o.z / 160); let c = CELLS.get(k); if (!c) { CELLS.set(k, (c = new THREE.Group())); c.name = 'cell'; scene.add(c); } o.m.updateMatrixWorld(true); c.add(o.m); o.cell = c; } for (const c of CELLS.values()) c.updateMatrixWorld = () => {}; }
 
 /** Collects quads and triangles, split in tiles so that the camera only draws what it can see. */
 class Batch {
   constructor(mat, opt = {}) { this.mat = mat; this.tiles = new Map(); this.opt = opt; }
   tile(x, z) { const q = this.opt.tile || 80, a = Math.floor(x / q), b = Math.floor(z / q), k = a * 4096 + b; let t = this.tiles.get(k); if (!t) this.tiles.set(k, (t = new Pack((a + .5) * q, (b + .5) * q, this.opt))); return t; }
   quad(a, b, c, d, n, uv, col) {
-    if (this.opt.fine && Math.min(hyp(b[0] - a[0], b[1] - a[1], b[2] - a[2]), hyp(d[0] - a[0], d[1] - a[1], d[2] - a[2])) < .24) return this.opt.fine.quad(a, b, c, d, n, uv, col); // mouldings: too thin to see from far or to throw a shadow
+    if (this.opt.fine && Math.min(hyp(b[0] - a[0], b[1] - a[1], b[2] - a[2]), hyp(d[0] - a[0], d[1] - a[1], d[2] - a[2])) < .24) return lean.built ? null : this.opt.fine.quad(a, b, c, d, n, uv, col); // mouldings: too thin to see from far or to throw a shadow
     const t = this.tile(a[0], a[2]), y = LIFT.y, B = this.opt.base ? y : null, whole = this.opt.uv === 1, u = whole ? 0 : Math.floor(Math.min(uv[0], uv[2])), v = whole ? 0 : Math.floor(Math.min(uv[1], uv[3]));
     t.vert(a[0], a[1] + y, a[2], n, col, uv[0] - u, uv[1] - v, B); t.vert(b[0], b[1] + y, b[2], n, col, uv[2] - u, uv[1] - v, B); t.vert(c[0], c[1] + y, c[2], n, col, uv[2] - u, uv[3] - v, B); t.vert(d[0], d[1] + y, d[2], n, col, uv[0] - u, uv[3] - v, B);
   }
@@ -46,7 +51,12 @@ const WHITE = lin('#dfd5bd');
 /** Age on the walls: soot at street level, rain marks, sun-bleached clouds and plaster that gave up and shows the stone. */
 function grime(m, stone) {
   m.onBeforeCompile = s => { s.uniforms.tN = { value: noise() }; s.vertexShader = 'attribute float wear; varying vec4 vW; varying vec3 vO;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = vec4((modelMatrix * vec4(position, 1.)).xyz, wear * .01); vW.y -= color.a * 63.75 - 4.; vO = normal;'); s.fragmentShader = 'varying vec4 vW; varying vec3 vO; uniform sampler2D tN;\n' + s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
-    { float h = vW.x * .83 + vW.z * .61; vec2 q = vec2(h, vW.y); float n1 = texture2D(tN, q * .034).r, n2 = texture2D(tN, q * .21 + .3).r, st = texture2D(tN, vec2(h * .33, vW.y * .016)).r, fine = texture2D(tN, q * .9).r, up = step(.5, abs(vO.y)), Wr = vW.w;
+    { float h = vW.x * .83 + vW.z * .61; vec2 q = vec2(h, vW.y); float n1 = texture2D(tN, q * .034).r, n2 = texture2D(tN, q * .21 + .3).r, up = step(.5, abs(vO.y)), Wr = vW.w;
+      #ifdef ${LEAN}
+      float st = n1, fine = n2;
+      #else
+      float st = texture2D(tN, vec2(h * .33, vW.y * .016)).r, fine = texture2D(tN, q * .9).r;
+      #endif
       diffuseColor.rgb *= mix(1., .74 + n1 * .62 + (n2 - .3) * .5, .3 + .7 * Wr); float lo = 1. - smoothstep(0., 2.4, vW.y - (n2 - .3) * 5.); diffuseColor.rgb *= mix(vec3(1.), vec3(.6, .55, .49), lo * (.2 + .6 * Wr)); diffuseColor.rgb *= mix(vec3(1.), vec3(.66, .61, .54), smoothstep(.33, .46, st + (fine - .3) * .2) * (1. - up) * .85 * Wr);
       ${stone ? '' : `float peel = smoothstep(.435, .445, (n1 - .5 * (1. - Wr)) * .62 + n2 * .3 + fine * .12 + .02 * sin(vW.y * 1.3)) * (1. - up); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.36, .29, .2) * (.5 + fine * 1.7), peel * .9); diffuseColor.rgb *= 1. - .35 * (smoothstep(.425, .437, (n1 - .5 * (1. - Wr)) * .62 + n2 * .3 + fine * .12 + .02 * sin(vW.y * 1.3)) - peel) * (1. - up);`} }`); }; return m;
 }
@@ -76,7 +86,7 @@ const skins = { all: new Skin({ tile: 160 }), near: new Skin({ tile: 160 }), far
   const dg = new THREE.SphereGeometry(.62, 12, 5, 0, 6.29, 0, .85); dg.rotateX(1); dg.translate(0, 1.2, 0); inst(dg, new THREE.MeshStandardMaterial({ color: '#e5e5e0', roughness: .5, side: THREE.DoubleSide }), dishes, d => { d.rotation.y = 2.4 + R() * .4; }, false);
   for (const L of [trees, palms]) for (let i = L.length - 1; i >= 0; i--) { const [x, , z] = L[i], low = W.deckIn(x, z, 3.2, -99, 10); if (low || W.dist(x, z) > .3) L.splice(i, 1); } for (let i = bushes.length - 1; i >= 0; i--) if (W.deckIn(bushes[i][0], bushes[i][2], 1.7, -99, 5)) bushes.splice(i, 1); // never on a road, in an underpass or through a bridge
   nature(inst, { bushes, trees, palms, pots, vines }, R); roofLife(inst, tanks, huts, R); spectators(inst, people, R, info); inst(jerseyGeo(), new THREE.MeshStandardMaterial({ roughness: .95 }), jersey, (d, p, i) => (i % 7 === 0 ? '#c9402f' : i % 7 === 1 ? '#f3ead6' : '#bdb4a2'));
-  poles(scene, inst, R, (m, far) => { m.geometry.computeBoundingSphere(); const c = m.geometry.boundingSphere; LOD.push({ m, x: c.center.x, z: c.center.z, far: far + c.radius * .7 }); }); kerbs(scene, (m, far) => { const c = m.userData.c; LOD.push({ m, x: c.x, z: c.z, far: far + c.r * .7, drop: 1 }); }); ground2(scene); streetLife(inst); roads(scene, far); for (const o of scene.children) if (o.name === 'names' || o.name === 'lines') { const c = (o.geometry.computeBoundingSphere(), o.geometry.boundingSphere); LOD.push({ m: o, x: c.center.x, z: c.center.z, far: (o.name === 'names' ? 110 : 420) + c.radius }); } for (const s of SHOPS) shopModel(scene, info, s); { const shut = bridges(scene, inst); inst(jerseyGeo(), new THREE.MeshStandardMaterial({ roughness: .95 }), shut, (d, p, i) => (i % 2 ? '#c9402f' : '#f3ead6')); } nature(inst, { bushes: yard.hedge.map(p => [p[0], 0, p[2]]), trees: [], palms: [], pots: [], vines: [] }, rng(8)); cranes(scene); return info;
+  poles(scene, inst, R, (m, far) => { m.geometry.computeBoundingSphere(); const c = m.geometry.boundingSphere; LOD.push({ m, x: c.center.x, z: c.center.z, far: far + c.radius * .7 }); }); kerbs(scene, (m, far) => { const c = m.userData.c; LOD.push({ m, x: c.x, z: c.z, far: far + c.r * .7, drop: 1 }); }); ground2(scene, (m, x, z, rough) => LOD.push({ m, x, z, far: 1e6, fine: m.geometry, rough })); streetLife(inst); roads(scene, far); for (const o of scene.children) if (o.name === 'names' || o.name === 'lines') { const c = (o.geometry.computeBoundingSphere(), o.geometry.boundingSphere); LOD.push({ m: o, x: c.center.x, z: c.center.z, far: (o.name === 'names' ? 110 : 420) + c.radius }); } for (const s of SHOPS) shopModel(scene, info, s); { const shut = bridges(scene, inst); inst(jerseyGeo(), new THREE.MeshStandardMaterial({ roughness: .95 }), shut, (d, p, i) => (i % 2 ? '#c9402f' : '#f3ead6')); } nature(inst, { bushes: yard.hedge.map(p => [p[0], 0, p[2]]), trees: [], palms: [], pots: [], vines: [] }, rng(8)); cranes(scene); settle(scene); return info;
 }
 
 /** Stair huts, tin sheds, water tanks on stilts and a forest of antennas. */

@@ -1,5 +1,6 @@
 // The street itself, after photos of Gemmayzeh and Mar Mikhael: worn asphalt with repairs, holes and standing water,
 // cracked cement tiles, wooden poles that lean, far too many cables, and everything people drop.
+import { lean, LEAN } from './lean.js';
 import * as THREE from 'three';
 import { pool, GLOWS } from './sky.js';
 import { CITY } from '../data/city.js';
@@ -68,17 +69,26 @@ export function kerbs(scene, lod) {
   const G = groundTextures.cache ??= groundTextures(), mat = new THREE.MeshStandardMaterial({ map: G.slab, normalMap: G.slabN, vertexColors: true, roughness: .85, side: THREE.DoubleSide }), sx = w * CELL, sz = W.h * CELL;
   mat.onBeforeCompile = s => { Object.assign(s.uniforms, { tW: { value: wear() }, tC: { value: G.crack }, tN: { value: noise() }, tA: { value: G.asphalt }, uO: { value: new THREE.Vector4(W.x0, W.z0, sx, sz) } }); s.vertexShader = 'varying vec3 vW;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = (modelMatrix * vec4(position, 1.)).xyz;');
     s.fragmentShader = 'varying vec3 vW; uniform sampler2D tW,tC,tA,tN; uniform vec4 uO; float gB; float N(vec2 q) { return texture2D(tN, q * .5).r; }\n' + s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
-      vec3 wr = texture2D(tW, (vW.xz - uO.xy) / uO.zw).rgb; float n1 = N(vW.xz * .11), n2 = N(vW.xz * .023 + .3), cr = texture2D(tC, vW.xz / 2.3).r;
-      float fw = length(fwidth(vW.xz)), tl = mix(N(floor(vW.xz / .3) * .173), .3, smoothstep(.06, .2, fw)); gB = smoothstep(.34, .4, wr.b + (tl - .3) * 1.6 + (n1 - .3) * .5); // whole tiles go missing, not circles
+      vec3 wr = texture2D(tW, (vW.xz - uO.xy) / uO.zw).rgb; float n1 = N(vW.xz * .11), n2 = N(vW.xz * .023 + .3), fw = length(fwidth(vW.xz));
+      #ifdef ${LEAN}
+      float cr = 0., tl = .3;
+      #else
+      float cr = texture2D(tC, vW.xz / 2.3).r, tl = mix(N(floor(vW.xz / .3) * .173), .3, smoothstep(.06, .2, fw));
+      #endif
+      gB = smoothstep(.34, .4, wr.b + (tl - .3) * 1.6 + (n1 - .3) * .5); // whole tiles go missing, not circles
       float fj = length(fwidth(vW.xz)); diffuseColor.rgb = mix(diffuseColor.rgb, diffuse * vColor.rgb * textureLod(map, vMapUv, 7.).rgb, .25 + .6 * smoothstep(.008, .05, fj)); /* joints soften with distance instead of flickering */ diffuseColor.rgb *= .5 + n1 * 1.7 + (n2 - .3) * 1.8; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.03, .028, .025), min(1., cr * 1.6) * smoothstep(.04, .3, wr.g + (n2 - .3) * 1.6) * .8);
-      vec3 earth = vec3(.27, .2, .125) * (.35 + n1 * 2.1); earth = mix(earth, vec3(.42, .39, .34), step(.62, texture2D(tC, vW.xz * 1.7).g) * .5); diffuseColor.rgb = mix(diffuseColor.rgb, earth, gB); diffuseColor.rgb *= 1. - .4 * smoothstep(.3, .42, wr.b) * (1. - gB);`)
+      vec3 earth = vec3(.27, .2, .125) * (.35 + n1 * 2.1); 
+      #ifndef ${LEAN}
+      earth = mix(earth, vec3(.42, .39, .34), step(.62, texture2D(tC, vW.xz * 1.7).g) * .5);
+      #endif
+      diffuseColor.rgb = mix(diffuseColor.rgb, earth, gB); diffuseColor.rgb *= 1. - .4 * smoothstep(.3, .42, wr.b) * (1. - gB);`)
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(mix(mix(normal, nonPerturbedNormal, smoothstep(.02, .12, fw)), nonPerturbedNormal + (n1 - .3) * .9, gB * .8));'); };
   for (const t of tiles.values()) { const m = t.mesh(mat); m.name = 'pavement'; scene.add(m); lod?.(m, 330); }
 }
 
 /** Outline of every open piece of an underpass. */
 function runs(d) { const out = []; let a = -1; for (let i = 0; i <= d.count; i++) { if (d.open[i] && a < 0) a = i; if (!d.open[i] && a >= 0) { const L = [], R = []; for (let k = a; k < i; k++) { L.push(d.side(k, d.w + .15)); R.push(d.side(k, -d.w - .15)); } out.push([...L, ...R.reverse()]); a = -1; } } return out; }
-export function ground2(scene) {
+export function ground2(scene, lod) {
   const T = groundTextures.cache ??= groundTextures(), sx = W.w * CELL, sz = W.h * CELL, px = new Uint8Array(W.w * W.h * 2); for (let i = 0; i < W.house.length; i++) px[i * 2] = clamp((WALK[i] / FX + 1) / 6 * 255, 0, 255); { const cut = field(W.decks.flatMap(d => d.under ? runs(d) : []), W.x0, W.z0, W.w, W.h, CELL, 1); for (let i = 0; i < cut.length; i++) px[i * 2 + 1] = clamp((cut[i] / FX + 1) * 127.5, 0, 255); } /* second channel: where the street is open above an underpass */ const sdf = new THREE.DataTexture(px, W.w, W.h, THREE.RGFormat); sdf.unpackAlignment = 1; sdf.magFilter = sdf.minFilter = THREE.LinearFilter; sdf.needsUpdate = true;
   const S = TOUCH ? 2048 : 4096, [c, g] = canvas(S, Math.round((S * sz) / sx)), k = S / sx, X = p => (p[0] - W.x0) * k, Y = p => (p[1] - W.z0) * k; g.fillStyle = '#f00000'; /* asphalt everywhere, cobbles only in Gouraud Street */ g.fillRect(0, 0, c.width, c.height); g.lineJoin = 'round'; const off = (p, o) => p.map((q, i) => { const a = p[Math.max(0, i - 1)], b = p[Math.min(p.length - 1, i + 1)], l = hyp(b[0] - a[0], b[1] - a[1]) || 1; return [q[0] - (b[1] - a[1]) / l * o, q[1] + (b[0] - a[0]) / l * o]; });
   const line = (p, wd, col, dash) => { g.strokeStyle = col; g.lineWidth = wd * k; g.setLineDash(dash ? dash.map(d => d * k) : []); g.beginPath(); p.forEach((q, i) => (i ? g.lineTo(X(q), Y(q)) : g.moveTo(X(q), Y(q)))); g.stroke(); }, order = ['lane', 'side', 'main', 'ramp', 'highway'];
@@ -91,13 +101,18 @@ export function ground2(scene) {
     s.fragmentShader = 'varying vec3 vW, vUp; uniform sampler2D tN,tA,nA,tS,nS,tC,tW,uSdf,uMask; uniform vec4 uO; uniform vec3 uHole; vec3 gN; float gR, gM; float N(vec2 q) { return texture2D(tN, q * .5).r; }\n' + s.fragmentShader.replace('#include <map_fragment>', `
         vec2 g = (vW.xz - uO.xy) / uO.zw, p = vW.xz; float inb = step(0., g.x) * step(g.x, 1.) * step(0., g.y) * step(g.y, 1.); vec2 sd = texture2D(uSdf, g).rg; if (inb > .5 && sd.g < .5) discard; float d = mix(-1., sd.r * 6. - 1., inb); vec3 m = texture2D(uMask, g).rgb * inb, wr = texture2D(tW, g).rgb * inb;
         ${PORT_GLSL}
-        float macro = texture2D(tA, p * .021).r * 1.5 + texture2D(tS, p * .0071).r * .5; vec3 a = texture2D(tA, p / 6.).rgb, an = texture2D(nA, p / 6.).rgb, q = texture2D(tS, p / 3.4).rgb, qn = texture2D(nS, p / 3.4).rgb;
-        float n1 = N(p * .13), n2 = N(p * .031 + .4), cr = texture2D(tC, p / 3.1).r, road = smoothstep(.35, .5, m.r + step(.3, wr.r) * .6); cr *= road; q *= vec3(.25, .265, .285) * (.75 + n1); q *= mix(1., .7, smoothstep(.3, .42, n2));
-        a = a * 1.45 + .03; a *= 1. - .42 * smoothstep(.31, .4, N(p * .057 + .17)) - .25 * smoothstep(.3, .36, N(vec2(p.x * .4 + p.y * .11, p.y * .09))); a *= mix(vec3(1.), vec3(.5, .5, .53), smoothstep(.2, .3, wr.r)); float seam = smoothstep(.12, .3, wr.r) * (1. - smoothstep(.3, .5, wr.r)); a *= 1. - seam * .5; // repairs on repairs
+        vec3 a = texture2D(tA, p / 6.).rgb, q = texture2D(tS, p / 3.4).rgb; float a0 = a.r, n1 = N(p * .13), n2 = N(p * .031 + .4);
+        #ifdef ${LEAN}
+        float macro = n2 * 1.1, cr = 0., n3 = n2, n4 = n1; vec3 an = vec3(.5, .5, 1.), qn = an;
+        #else
+        float macro = texture2D(tA, p * .021).r * 1.5 + texture2D(tS, p * .0071).r * .5, cr = texture2D(tC, p / 3.1).r, n3 = N(p * .057 + .17), n4 = N(vec2(p.x * .4 + p.y * .11, p.y * .09)); vec3 an = texture2D(nA, p / 6.).rgb, qn = texture2D(nS, p / 3.4).rgb;
+        #endif
+        float road = smoothstep(.35, .5, m.r + step(.3, wr.r) * .6); cr *= road; q *= vec3(.25, .265, .285) * (.75 + n1); q *= mix(1., .7, smoothstep(.3, .42, n2));
+        a = a * 1.45 + .03; a *= 1. - .42 * smoothstep(.31, .4, n3) - .25 * smoothstep(.3, .36, n4); a *= mix(vec3(1.), vec3(.5, .5, .53), smoothstep(.2, .3, wr.r)); float seam = smoothstep(.12, .3, wr.r) * (1. - smoothstep(.3, .5, wr.r)); a *= 1. - seam * .5; // repairs on repairs
         a = mix(a, vec3(.035, .033, .03), cr * smoothstep(.08, .45, wr.g + (n2 - .3) * 1.6) * .92); a = mix(a, vec3(.93, .88, .74) * (.5 + n1), min(1., m.g * 1.7) * smoothstep(.02, .12, a.r) * smoothstep(.16, .3, n1 * .6 + n2 * .5) * .8);
         vec3 col = mix(q, a, road), nn = mix(qn, an, road); float dirt = 1. - smoothstep(-.25, 0., d); yard *= dirt; if (pe > 0.) nn = mix(nn, an, yard); col = mix(col, mix(mix(vec3(.33, .285, .2), vec3(.2, .215, .105), smoothstep(.31, .46, n2 + (n1 - .3) * .5)) * (.5 + a.r * 2.), mix(vec3(.15, .147, .14), a * vec3(1.22, 1.2, 1.15), .6), yard), dirt);
         float open = smoothstep(.4, .52, wr.b + (n1 - .3)); col = mix(col, vec3(.105, .08, .056) * (.3 + a.r * 6.), open); col *= 1. - .45 * smoothstep(.22, .4, wr.b) * (1. - open); // potholes show the gravel underneath
-        float hd = length(p - uHole.xy) + (texture2D(tA, p / 6.).r - .3) * 1.6; float hole = 1. - smoothstep(uHole.z - .25, uHole.z, hd); col = mix(col, vec3(.045, .038, .03), hole); col *= 1. - .5 * (smoothstep(uHole.z + .5, uHole.z, hd) - hole);
+        float hd = length(p - uHole.xy) + (a0 - .3) * 1.6; float hole = 1. - smoothstep(uHole.z - .25, uHole.z, hd); col = mix(col, vec3(.045, .038, .03), hole); col *= 1. - .5 * (smoothstep(uHole.z + .5, uHole.z, hd) - hole);
         if (yard > 0.) ${PORT_LINES}
         float gut = 1. - smoothstep(0., .9, abs(d - 1.75)); col *= (.72 + macro * .62) * (1. - .3 * gut); float dust = (1. - smoothstep(1.7, 3.6, d + (n1 - .3) * 5.)) * (1. - dirt); col = mix(col, vec3(.31, .25, .17) * (.6 + n1 * 1.2), dust * .34);
         float wet = smoothstep(.1, .34, m.b + (n1 - .3) * .7), pud = smoothstep(.4, .47, m.b + (n1 - .3) * .8 + (n2 - .3) * .5); col *= 1. - .5 * wet; col = mix(col, vec3(.1, .098, .09), pud);
@@ -105,7 +120,8 @@ export function ground2(scene) {
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(gR, .03, 1.);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = gM;').replace('#include <normal_fragment_maps>', 'vec3 wn = normalize(vec3((gN.x - .5) * 2., (gN.z - .5) * 2. + .2, (gN.y - .5) * 2.)); { vec3 u = normalize(vUp); wn = normalize(u * wn.y + vec3(wn.x, -(u.x * wn.x + u.z * wn.z) / u.y, wn.z)); } normal = normalize((viewMatrix * vec4(wn, 0.)).xyz);'); };
   // The ground is cut in tiles: fine where cars drive, coarse under the houses, very coarse far away.
   const piece = (X0, Z0, X1, Z1, st, drop = 0) => { const nx = Math.round((X1 - X0) / st), nz = Math.round((Z1 - Z0) / st), P = [], N = [], I = []; for (let j = -1; j <= nz + 1; j++) for (let i = -1; i <= nx + 1; i++) { const sk = i < 0 || j < 0 || i > nx || j > nz, x = X0 + clamp(i, 0, nx) * st, z = Z0 + clamp(j, 0, nz) * st, e = 1, a = (W.land(x + e, z) - W.land(x - e, z)) / 2, b = (W.land(x, z + e) - W.land(x, z - e)) / 2, l = hyp(a, 1, b); P.push(x, W.land(x, z) - drop - (sk ? 1.2 : 0), z); N.push(-a / l, 1 / l, -b / l); } // the rim hangs down a little, so that tiles of different detail never show a crack
-    const q = nx + 3; for (let j = 0; j < nz + 2; j++) for (let i = 0; i < nx + 2; i++) { const k = j * q + i; I.push(k, k + q, k + 1, k + 1, k + q, k + q + 1); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setIndex(I); const m = new THREE.Mesh(g, mat); m.name = 'ground'; m.receiveShadow = true; m.matrixAutoUpdate = false; scene.add(m); };
+    const q = nx + 3; for (let j = 0; j < nz + 2; j++) for (let i = 0; i < nx + 2; i++) { const k = j * q + i; I.push(k, k + q, k + 1, k + 1, k + q, k + q + 1); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setIndex(I); const m = new THREE.Mesh(g, mat); m.name = 'ground'; m.receiveShadow = true; m.matrixAutoUpdate = false; scene.add(m);
+    if (st === 2) { const E = [0]; for (let i = 1; i < q - 1; i += 4) E.push(i); E.push(q - 1); const J = []; for (let b = 0; b + 1 < E.length; b++) for (let a = 0; a + 1 < E.length; a++) { const k = E[b] * q + E[a], r = E[b] * q + E[a + 1], d = E[b + 1] * q + E[a], e = E[b + 1] * q + E[a + 1]; J.push(k, d, r, r, d, e); } const f = new THREE.BufferGeometry(); for (const n in g.attributes) f.setAttribute(n, g.attributes[n]); f.setIndex(J); f.boundingSphere = (g.computeBoundingSphere(), g.boundingSphere); lod(m, (X0 + X1) / 2, (Z0 + Z1) / 2, f); } }; // far away every fourth corner is enough
   const Q0 = 96, nx = Math.ceil(sx / Q0), nz = Math.ceil(sz / Q0), x1 = W.x0 + nx * Q0, z1 = W.z0 + nz * Q0; for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const X = W.x0 + i * Q0, Z = W.z0 + j * Q0; let road = false; for (let a = 0; a <= Q0 && !road; a += 3) for (let b = 0; b <= Q0 && !road; b += 3) road = X + a < W.x0 + sx && Z + b < W.z0 + sz && W.wall(X + a, Z + b) > -2; piece(X, Z, X + Q0, Z + Q0, road ? 2 : 8); }
   const E = 640; piece(W.x0 - E, W.z0 - E, x1 + E, W.z0, 64); piece(W.x0 - E, z1, x1 + E, z1 + E, 32); piece(W.x0 - E, W.z0, W.x0, z1, 32); piece(x1, W.z0, x1 + E, z1, 32);
 }

@@ -1,4 +1,4 @@
-// The online server: hands out the game and runs the private rooms. Start it with: npm start
+// The online server: hands out the game and runs the rooms. Start it with: npm start
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:zlib'; import { createHash } from 'node:crypto'; import { fileURLToPath, pathToFileURL } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { Room, MOST } from './room.js';
@@ -37,9 +37,11 @@ export async function serve({ port = 8080, host = '0.0.0.0', maxRooms = 12, prox
       let q; try { q = JSON.parse(data); } catch { return; } if (!q || typeof q !== 'object') return; if (q.k === 'ping') { w.send(JSON.stringify({ k: 'pong', t: +q.t || 0 })); return; }
       if (q.k === 'join' && !room) {
         let o = rooms.get(String(q.code || '')); if (q.code && !o) { no(w, 'closed'); return; }
-        if (!o) { const n = (opened.get(ip) || 0) + 1; if (rooms.size >= maxRooms || n > 12) { no(w, 'busy'); return; } opened.set(ip, n); o = new Room(q.sky); rooms.set(o.code, o); log('room opened', rooms.size); }
-        p = o.join(w, { name: q.name, car: q.car, token: typeof q.token === 'string' ? q.token : '' }); if (!p) { no(w, 'full'); return; } w.room = o; return;
+        if (!o) { const n = (opened.get(ip) || 0) + 1; if (rooms.size >= maxRooms || n > 12) { no(w, 'busy'); return; } opened.set(ip, n); o = new Room(q.sky, { name: q.room, open: q.open }); rooms.set(o.code, o); log('room opened', rooms.size); }
+        const text = s => (typeof s === 'string' && s.length <= 40 ? s : ''), by = text(q.who); if (by && o.blocked.has(by)) { no(w, 'kicked'); return; }
+        p = o.join(w, { name: q.name, car: q.car, token: text(q.token), who: by, again: q.again === true }); if (!p) { no(w, 'full'); return; } w.room = o; return;
       }
+      if (q.k === 'rooms' && !room) { w.send(JSON.stringify({ k: 'rooms', list: [...rooms.values()].filter(o => o.open && o.online.length).map(o => o.card) })); return; }
       if (q.k === 'look' && !room) { const o = rooms.get(String(q.code || '')); if (!o) no(w, 'closed'); else w.send(JSON.stringify({ ...o.info(null), k: 'look' })); return; }
       if (!room || !p) return; if (q.k === 'leave') { w.room = null; room.leave(p); p = null; return; } room.hear(p, q);
     });
