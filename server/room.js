@@ -31,7 +31,7 @@ export class Room {
     else { if (this.online.length >= MOST) return null; p = { token: code(20), id: ++this.n, seat: null, who }; this.players.push(p); }
     // whoever was wrecked and opens the link again waits in the room, and a round that nobody drives in or watches is over
     if (!again && p.seat && !this.drives(p)) this.release(p); if (this.m && !this.players.some(q => q !== p && q.seat && (q.ws || this.drives(q))) && !p.seat) { this.m = null; for (const q of this.players) q.seat = null; }
-    p.ws = ws; p.gone = 0; p.name = this.free(this.polite(name), p); if (known(car)) p.car = car; p.car ??= 'taxi'; this.fresh(p); this.tell(p, { k: 'in', code: this.code, token: p.token, id: p.id });
+    if (!again) p.ready = false; p.ws = ws; p.gone = 0; p.name = this.free(this.polite(name), p); if (known(car)) p.car = car; p.car ??= 'taxi'; this.fresh(p); this.tell(p, { k: 'in', code: this.code, token: p.token, id: p.id });
     if (this.m && !this.m.over && !p.seat) this.takeOver(p); this.update(); if (p.seat && this.m) this.begin(p); else if (again) this.tell(p, { k: 'done' }); return p;
   }
   drives(p) { const c = p.seat && this.m?.byId[p.seat]; return !!c && !c.dead; }
@@ -49,7 +49,7 @@ export class Room {
   // ---------- messages ----------
   send(p, data) { const w = p.ws; if (w && w.readyState === 1) w.send(data); }
   tell(p, o) { this.send(p, JSON.stringify(o)); }
-  info(p) { const h = this.host; return { k: 'room', code: this.code, name: this.name, open: this.open, field: this.field, play: !!this.m && !this.m.over, idle: this.idle, left: this.m && !this.m.over ? this.m.alive().length : 0, host: h?.id ?? 0, you: p?.id ?? 0, players: this.online.map(q => ({ id: q.id, name: q.name, car: q.car, in: !!(this.m && !this.m.over && q.seat && !this.m.byId[q.seat].dead) })) }; }
+  info(p) { const h = this.host; return { k: 'room', code: this.code, name: this.name, open: this.open, field: this.field, play: !!this.m && !this.m.over, idle: this.idle, left: this.m && !this.m.over ? this.m.alive().length : 0, host: h?.id ?? 0, you: p?.id ?? 0, players: this.online.map(q => ({ id: q.id, name: q.name, car: q.car, ready: !!q.ready, in: !!(this.m && !this.m.over && q.seat && !this.m.byId[q.seat].dead) })) }; }
   /** One line in the list of open rooms. */
   get card() { return { code: this.code, name: this.name, people: this.online.length, most: MOST, play: !this.idle }; }
   update() { for (const p of this.online) this.tell(p, this.info(p)); if (this.online.length) this.emptySince = 0; else this.emptySince ||= Date.now(); }
@@ -57,8 +57,9 @@ export class Room {
     if (q.k === 'car' && known(q.car)) { p.car = q.car; this.update(); } else if (q.k === 'name') { p.name = this.free(this.polite(q.name || p.name), p); this.update(); }
     else if (q.k === 'field' && p === this.host) { this.field = Math.min(MOST, Math.max(2, Math.round(+q.n) || MOST)); this.update(); } else if (q.k === 'sky' && p === this.host) this.sky = SKIES.includes(q.sky) ? q.sky : '';
     else if (q.k === 'open' && p === this.host) { this.open = q.on === true; for (const o of this.online) { const n = this.polite(o.name); if (n !== o.name) o.name = this.free(n, o); } this.update(); }
+    else if (q.k === 'ready' && !!p.ready !== (q.on === true)) { p.ready = q.on === true; this.update(); }
     else if (q.k === 'kick' && p === this.host) { const o = this.online.find(o => o.id === q.id && o !== p); if (o) { if (o.who) this.blocked.add(o.who); this.tell(o, { k: 'bye', why: 'kicked' }); const w = o.ws; w.room = null; this.leave(o); w.close(); } }
-    else if (q.k === 'start' && (p === this.host || this.open) && this.idle) this.start(); else if (q.k === 'sync' && this.m && p.seat && Date.now() - (p.synced || 0) > 1500) { p.synced = Date.now(); this.fresh(p); this.begin(p); }
+    else if (q.k === 'start' && p === this.host && this.idle) this.start(); else if (q.k === 'sync' && this.m && p.seat && Date.now() - (p.synced || 0) > 1500) { p.synced = Date.now(); this.fresh(p); this.begin(p); }
   }
   steer(p, from, list) {
     if (!p.seat || !this.m) return; list.forEach((i, k) => { const t = from + k; if (t > this.tick + 120) return; if (t <= this.tick) { for (const b of PRESS) if (i[b]) p.late[b] = 1; if (t >= p.newest) p.held = i; } else p.inputs.set(t, i); if (t > p.newest) p.newest = t; }); if (p.inputs.size > 200) p.inputs.clear();
@@ -69,7 +70,7 @@ export class Room {
     const P = mix([...this.online]), used = {}, cast = P.map(p => ({ car: p.car, human: true, name: p.name })), rest = mix(CAR_IDS.filter(c => !P.some(p => p.car === c))), more = [...rest, ...mix([...CAR_IDS])]; this.players = this.players.filter(p => p.ws);
     while (cast.length < Math.max(this.field, P.length)) cast.push({ car: more[(cast.length - P.length) % more.length] }); for (const c of cast) c.color = used[c.car] = (used[c.car] ?? -1) + 1;
     const mood = this.sky || SKIES[this.turn++ % SKIES.length]; this.setup = { seed, rain: /rain/.test(mood), mood, cast }; this.m = createMatch({ seed, rain: this.setup.rain, players: cast.map(c => ({ ...c })) }); this.base = facts(this.m); this.facts = this.base; this.tick = -PAUSE; this.events = []; this.extra = []; this.moving = new Set(); this.moved = new Set(); this.broken = []; this.bot = 3; this.overAt = 0; this.cost = 0; this.was.clear();
-    P.forEach((p, i) => { p.seat = 'c' + i; p.away = false; this.fresh(p); this.begin(p); }); this.update(); this.next = performance.now();
+    P.forEach((p, i) => { p.seat = 'c' + i; p.ready = false; p.away = false; this.fresh(p); this.begin(p); }); this.update(); this.next = performance.now();
   }
   /** Everything a browser needs to build its own copy of the match, from the beginning or in the middle. */
   begin(p) {
