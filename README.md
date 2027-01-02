@@ -59,7 +59,7 @@ The streets inside the green zone (George Haddad Avenue to the river, Charles He
 
 ## Tests
 
-`node tests/roads.mjs` looks for walls, trees, narrow places and dead ends on every street and bridge; `node tests/drive.mjs taxi` (or `bus 0 2` for half of it) drives every street both ways. `node tests/shot.mjs tests/drawn.mjs` compares the picture with the collisions: walls, fences and houses drawn where cars can drive (three harmless places are left: two bridge posts and a sign). Run all three after every change to the map, the houses or the port. `node tests/decks.mjs` drives every bridge and underpass both ways. `node tests/shot.mjs tests/watch.mjs` loses on purpose and watches the rest. `node tests/shot.mjs tests/sky.mjs` starts every sky. `node tests/shot.mjs tests/sound.mjs` listens after losing, pausing and changing the car.
+`node tests/roads.mjs` looks for walls, trees, narrow places and dead ends on every street and bridge; `node tests/drive.mjs taxi` (or `bus 0 2` for half of it) drives every street both ways. `node tests/shot.mjs tests/drawn.mjs` compares the picture with the collisions: walls, fences and houses drawn where cars can drive (three harmless places are left: two bridge posts and a sign). Run all three after every change to the map, the houses or the port. `node tests/decks.mjs` drives every bridge and underpass both ways. `node tests/coins.mjs` checks that every street and bridge has a bolt nearby and that every hiding place can be reached. `node tests/shot.mjs tests/watch.mjs` loses on purpose and watches the rest. `node tests/shot.mjs tests/sky.mjs` starts every sky. `node tests/shot.mjs tests/sound.mjs` listens after losing, pausing and changing the car.
 
 
     npm install
