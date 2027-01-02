@@ -71,7 +71,7 @@ button:active:not(:disabled){transform:translateY(2px)}:focus-visible{outline:3p
 .touch #menu #start{padding:10px 32px;font-size:28px}
 /* ---------- phones: two thumbs, held sideways ---------- */
 :root{--vw:1vw;--vh:1vh;--sl:max(14px,env(safe-area-inset-left));--sr:max(14px,env(safe-area-inset-right))}
-#pads,.thumbs,.steering{display:none}.touch .steering{display:block}#pause .steering{margin-top:12px;font-weight:600}#pause select{margin-inline-start:8px;color:var(--cream)}
+#pads,.thumbs{display:none}
 .touch,.touch body{overscroll-behavior:none;-webkit-touch-callout:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 .touch.turned body{position:fixed;left:0;top:0;width:calc(100*var(--vw));height:calc(100*var(--vh));transform-origin:0 0;transform:translateX(calc(100*var(--vh))) rotate(90deg)}
 .touch.turned{--sl:max(14px,env(safe-area-inset-top));--sr:max(14px,env(safe-area-inset-bottom))}
@@ -101,9 +101,6 @@ button:active:not(:disabled){transform:translateY(2px)}:focus-visible{outline:3p
 .touch #menu nav button{width:38px;height:38px;font-size:22px}.touch #about{padding:6px 12px;font-size:16px;gap:8px}.touch #about svg{width:22px}.touch #start{padding:10px 32px;font-size:28px}
 .touch .sheet{position:absolute;padding:8px var(--sr) 8px var(--sl);touch-action:pan-y}.touch .sheet>div{width:min(680px,100%);padding:12px 20px}.touch .sheet h2{font-size:28px;margin-bottom:2px}.touch .sheet p{font-size:13px}.touch .sheet dl{gap:3px 12px;font-size:12px;line-height:1.35;margin-top:4px}.touch .sheet dt{font-size:16px}.touch .row{margin-top:9px;gap:9px}.touch .sheet button{padding:8px 20px;font-size:20px}.touch #board{margin-top:5px;font-size:11.5px;line-height:1.25}.touch #board td,.touch #board th{padding:2px 4px}
 .touch #demobar{bottom:10px;width:calc(100*var(--vw) - 40px);padding:8px 14px;gap:12px;grid-template-columns:auto minmax(0,1fr) auto}.touch #demobar h2{font-size:20px}.touch #demobar p{font-size:13px;min-height:36px}.touch #demobar .row{flex-direction:column;grid-column:auto;margin:0;gap:6px}.touch #demobar button{padding:6px 14px;font-size:17px}.touch .dk{width:58px;height:58px}.touch .dk kbd{font-size:0;min-width:22px;height:22px;border-radius:50%;padding:0}
-/* the one-finger circle: no pedals, so Drift gets the good place */
-.stick.touch #wheel{width:148px;height:148px;margin:-74px 0 0 -74px;border-radius:50%}.stick.touch #wheel:not(.held){bottom:14px}.stick.touch #wheel::before,.stick.touch #wheel::after{content:"▲";left:50%;top:6px;right:auto;transform:translateX(-50%)}.stick.touch #wheel::after{content:"▼";top:auto;bottom:6px}.stick #wheel i{width:60px;height:60px;margin:-30px}.stick.touch #pads #wheel.held{background:#211a1480;color:var(--cream);border-color:var(--cream)}.stick #wheel.back i{background:#ff7a5c}
-.stick.touch :is([data-pedal=gas],[data-pedal=brake]){display:none}.stick.touch [data-pedal=drift]{right:calc(var(--sr) + 4px);bottom:18px;width:92px;height:92px;font-size:24px!important}
 
 /* the street you are in, like the blue plates on the corners */
 #street{position:absolute;right:28px;bottom:250px;width:200px;text-align:center;font-weight:600;font-size:15px;line-height:1.25;color:#fff;text-shadow:0 1px 3px #000c,0 0 10px #0008}
