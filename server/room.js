@@ -10,6 +10,7 @@ const LETTERS = 'abcdefghjkmnpqrstuvwxyz23456789', code = n => [...randomBytes(n
 /** Names are shown to others: short, one line, no control or invisible characters. */
 export const cleanName = s => String(s ?? '').normalize('NFC').replace(/[\p{C}\p{Zl}\p{Zp}<>]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 16).trim();
 const mix = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const known = id => typeof id === 'string' && Object.hasOwn(CARS, id);
 const IDLE = round({ hand: 0 }), PRESS = ['power', 'boost', 'hack', 'reset'];
 
 export class Room {
@@ -24,7 +25,7 @@ export class Room {
     let p = token && this.players.find(q => q.token === token);
     if (p) { if (p.ws && p.ws !== ws) { p.ws.room = null; this.tell(p, { k: 'bye', why: 'elsewhere' }); p.ws.close(); } }
     else { if (this.online.length >= MOST) return null; p = { token: code(20), id: ++this.n, seat: null }; this.players.push(p); }
-    p.ws = ws; p.gone = 0; p.name = this.free(cleanName(name) || 'Driver', p); if (CARS[car]) p.car = car; p.car ??= 'taxi'; this.fresh(p); this.tell(p, { k: 'in', code: this.code, token: p.token, id: p.id });
+    p.ws = ws; p.gone = 0; p.name = this.free(cleanName(name) || 'Driver', p); if (known(car)) p.car = car; p.car ??= 'taxi'; this.fresh(p); this.tell(p, { k: 'in', code: this.code, token: p.token, id: p.id });
     if (this.m && !this.m.over && !p.seat) this.takeOver(p); this.update(); if (p.seat && this.m) this.begin(p); return p;
   }
   free(name, me) { let n = name, i = 2; while (this.players.some(q => q !== me && q.name === n)) n = `${name.slice(0, 13)} ${i++}`; return n; }
@@ -43,7 +44,7 @@ export class Room {
   info(p) { const h = this.host; return { k: 'room', code: this.code, field: this.field, play: !!this.m && !this.m.over, idle: this.idle, left: this.m && !this.m.over ? this.m.alive().length : 0, host: h?.id ?? 0, you: p?.id ?? 0, players: this.online.map(q => ({ id: q.id, name: q.name, car: q.car, in: !!(this.m && !this.m.over && q.seat && !this.m.byId[q.seat].dead) })) }; }
   update() { for (const p of this.online) this.tell(p, this.info(p)); if (this.online.length) this.emptySince = 0; else this.emptySince ||= Date.now(); }
   hear(p, q) {
-    if (q.k === 'car' && CARS[q.car]) { p.car = q.car; this.update(); } else if (q.k === 'name') { p.name = this.free(cleanName(q.name) || p.name, p); this.update(); }
+    if (q.k === 'car' && known(q.car)) { p.car = q.car; this.update(); } else if (q.k === 'name') { p.name = this.free(cleanName(q.name) || p.name, p); this.update(); }
     else if (q.k === 'field' && p === this.host) { this.field = Math.min(MOST, Math.max(2, Math.round(+q.n) || MOST)); this.update(); } else if (q.k === 'sky' && p === this.host) this.sky = SKIES.includes(q.sky) ? q.sky : '';
     else if (q.k === 'start' && p === this.host && this.idle) this.start(); else if (q.k === 'sync' && this.m && p.seat && Date.now() - (p.synced || 0) > 1500) { p.synced = Date.now(); this.fresh(p); this.begin(p); }
   }

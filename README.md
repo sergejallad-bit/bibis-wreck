@@ -32,6 +32,24 @@ Gamepads work too. On a phone, the left thumb steers and the right thumb drives 
 - `public/src/data/city.js` the street plan, made by `tools/build_city.py`.
 - `public/vendor/` three.js r180 (MIT licence).
 
+## Playing with friends
+
+`npm install`, then `npm start`, serves the game with private rooms on port 8080. The same pages without this server (the single-player link) simply do not show the "Play with friends" button.
+
+- `server/room.js` is one room: who is in it, and the real match. It runs `sim/` 63 steps a second and sends the cars every third step. `server/index.js` hands out the files and guards the door (limits per address, no other websites).
+- `public/src/net/mirror.js` is the match as one browser sees it. It looks like any other match to `view/`, drives all cars ahead of the server with the same physics (`handle`, `knock`, `tug` in `sim/match.js`), starts again from every server message and lets the difference fade out. Dents, health, bolts and wrecks only ever come from the server.
+- `public/src/net/wire.js` lists everything that travels. **When you add a power:** put what it does to the driving into `handle()`, add new fields of a car that `handle()` or the screen needs to `CARF`, and new lists of loose things to `LISTS`. Report effects as events.
+- Somebody who loses the connection keeps their car for 90 seconds while a computer driver holds the wheel. Who opens the link in the middle of a round gets the car of a computer driver.
+- Tests: `node tests/round.mjs` (a whole round, every screen must agree, 20 s), `node tests/online.mjs 10 40 60 25 250` (ten friends; seconds, delay, jitter and stalls in ms), `node tests/friends.mjs` (two real pages, one on a phone, about 100 s).
+
+### Putting it online
+
+1. At [Hetzner Cloud](https://console.hetzner.cloud) make a server: a place in Germany, Ubuntu 24.04, the smallest shared plan that is available.
+2. Paste the contents of `deploy/cloud-config.yaml` into the field "Cloud config" and create it.
+3. After about five minutes the game answers at the server's number with dashes, for example `https://203-0-113-7.sslip.io`. With a domain of your own: point it at the server and change `deploy/.env` in `/opt/bibis-wreck`.
+
+The server looks for a new version of `main` every five minutes and takes it as soon as nobody is playing.
+
 ## The map
 
 The streets inside the green zone (George Haddad Avenue to the river, Charles Helou Avenue to Gouraud and Armenia Street) are the real ones at real size: plan, names, widths, bridges, ramps, underpasses and ground heights. `tools/build_map.py` writes `public/src/data/city.js` from Overture Maps extracts and terrain tiles; do not edit that file by hand. Streets that leave the zone continue on their real course until they meet the map again; a few links under 30 m, the turning circles of real dead ends and the turning places where the river bridges close are invented. Building heights are estimated and the repair shops are invented.
