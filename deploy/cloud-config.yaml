@@ -1,7 +1,8 @@
 #cloud-config
 # Paste all of this into "Cloud config" when you create the server at Hetzner. It sets up everything by itself in about five minutes.
 package_update: true
-packages: [git, curl, docker.io, docker-compose-v2]
+packages: [git, curl, docker.io, docker-buildx, docker-compose-v2]
+swap: { filename: /swapfile, size: 1G }
 ssh_pwauth: false
 write_files:
   - path: /etc/systemd/system/bibis-wreck.service
@@ -12,6 +13,8 @@ write_files:
       Wants=network-online.target
       [Service]
       Type=oneshot
+      Environment=HOME=/root
+      ExecStartPre=/bin/sh -c 'test -x /opt/bibis-wreck/deploy/update.sh || git -C /opt/bibis-wreck pull -q --ff-only'
       ExecStart=/opt/bibis-wreck/deploy/update.sh
   - path: /etc/systemd/system/bibis-wreck.timer
     content: |
