@@ -1,4 +1,4 @@
-# BiBis Wreck
+# Beirut Wreck
 
 A car wrecking game for the browser, set in the streets of Gemmayzeh and Mar Mikhael in Beirut. Ram the other drivers, collect tokens, repair when you can afford it, and be the last car running.
 
