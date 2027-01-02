@@ -1,0 +1,17 @@
+// Is every road open? Looks along every street, ramp and bridge for walls, trees and narrow places, and lists dead ends: node tests/roads.mjs
+import { WORLD as W, LAYOUT } from '../public/src/sim/world.js'; import { CITY } from '../public/src/data/city.js'; import { hyp } from '../public/src/sim/util.js'; import { pace } from '../public/src/sim/ground.js';
+const NEED = 2.1, bad = [], note = (k, n, x, z, v) => { const l = bad.at(-1); if (l && l.k === k && l.n === n && hyp(l.x1 - x, l.z1 - z) < 16) { l.x1 = x; l.z1 = z; l.v = Math.min(l.v, v); } else bad.push({ k, n, x, z, x1: x, z1: z, v }); };
+/** Widest free lane across the road at a place. */
+const lane = (x, z, ux, uz, w, y) => { let m = -9; for (let o = -w; o <= w; o += .5) m = Math.max(m, W.dist(x - uz * o, z + ux * o, y)); return m; };
+CITY.roads.forEach((r, i) => pace(r.p, 2, (x, z, y, ux, uz) => { const v = lane(x, z, ux, uz, r.w, y + .5); if (v < NEED) note('street', i + ' ' + r.n, x, z, v); }));
+for (const d of W.decks) for (let i = 0; i < d.count; i++) { if (('cp'.includes(d.a) && i < 4) || ('cp'.includes(d.b) && i > d.count - 5)) continue; const v = lane(d.X[i], d.Z[i], ...d.U[i], d.w, d.Y[i] + .3); if (v < NEED) note('bridge', d.id + ' ' + d.n, d.X[i], d.Z[i], v);
+  const r = W.roof(d.X[i], d.Z[i], d.Y[i] + .3) - d.Y[i]; if (r < 3.6) note('low roof', d.id + ' ' + d.n, d.X[i], d.Z[i], r);
+  // the other bridge must not stand on this road, and no garden wall either
+  for (let o = -d.w + .7; o <= d.w; o += .8) { const [x, z] = d.side(i, o); if (Math.abs(d.C[i]) < .9 && W.wall(x, z) < .2) note('wall on bridge', d.id + ' ' + d.n, x, z, W.wall(x, z)); for (const e of W.decks) { if (e === d || e.under) continue; for (const q of e.solid) { let c = false; for (let a = 0, b = 3; a < 4; b = a++) { const [xa, za] = q[a], [xb, zb] = q[b]; if ((za > z) !== (zb > z) && x < (xb - xa) * (z - za) / (zb - za) + xa) c = !c; } if (c) { let bd = 1e9, k = 0; e.X.forEach((X, n) => { const t = (X - x) ** 2 + (e.Z[n] - z) ** 2; if (t < bd) { bd = t; k = n; } }); if (e.Y[k] - d.Y[i] > .7) note('bridge through bridge', `${d.id} under ${e.id}`, x, z, e.Y[k] - d.Y[i]); } } } } }
+for (const p of LAYOUT.props) { if (W.deckIn(p.x, p.z, .5, -3, p.t === 'tree' ? 9 : p.t === 'lamp' ? 7 : 2.5)) note('thing on bridge', p.t, p.x, p.z); }
+// dead ends: a street end with no other road near it
+const P = []; CITY.roads.forEach((r, i) => pace(r.p, 2, (x, z, y) => P.push([x, z, y, i]))); W.decks.forEach((d, i) => d.X.forEach((x, k) => P.push([x, d.Z[k], d.Y[k], 1000 + i])));
+const ends = []; const look = (x, z, y, me, n) => { if (!P.some(q => q[3] !== me && hyp(q[0] - x, q[1] - z) < 10 && Math.abs(q[2] - y) < 1.6)) ends.push(`${n} (${x.toFixed(0)}, ${z.toFixed(0)}) y${y.toFixed(1)}`); };
+CITY.roads.forEach((r, i) => { const a = r.p[0], b = r.p.at(-1); look(...a, i, 'street ' + i + ' ' + r.n); look(...b, i, 'street ' + i + ' ' + r.n); }); W.decks.forEach((d, i) => { const n = d.count - 1; look(d.X[0], d.Z[0], d.Y[0], 1000 + i, 'bridge ' + i + ' ' + d.n); look(d.X[n], d.Z[n], d.Y[n], 1000 + i, 'bridge ' + i + ' ' + d.n); });
+for (const b of bad) console.log(b.k.padEnd(22), b.n.padEnd(34), `(${b.x.toFixed(0)},${b.z.toFixed(0)}) to (${b.x1.toFixed(0)},${b.z1.toFixed(0)})`, b.v.toFixed(1)); console.log(ends.length, 'dead ends'); for (const e of ends) console.log('  ', e);
+console.log(bad.length ? bad.length + ' places to fix' : 'all roads are open'); if (bad.length) process.exitCode = 1;

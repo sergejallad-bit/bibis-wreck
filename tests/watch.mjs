@@ -1,0 +1,8 @@
+// Watching the rest of a match must always end on the results. node tests/shot.mjs tests/watch.mjs
+const ok = (c, m) => { console.log(c ? 'ok  ' : 'FAIL', m); if (!c) process.exitCode = 1; };
+export default async ({ page }) => {
+  const kill = f => page.evaluate(f => { const l = BW.match.cars.filter(c => !c.dead && (f === 'me' ? c === BW.me : c !== BW.me)).slice(f === 'rest' ? 1 : 0); l.forEach(c => { c.hp = .01; c.crit = true; c.last = .01; }); }, f), run = s => page.evaluate(s => BW.run(s), s), vis = q => page.isVisible(q);
+  const lose = async () => { await page.evaluate(() => { BW.start('bus', 5); }); await run(4); await kill('me'); await run(1); await page.waitForTimeout(3500); await run(.2); ok(await vis('#watch'), 'wrecked: the rest can be watched'); await page.click('#watch'); await run(.5); ok(!(await vis('#end')), 'watching'); };
+  await page.click('#start'); await lose(); await kill('rest'); await run(1); await page.waitForTimeout(2300); ok(await vis('#end') && /last car running/.test(await page.textContent('#etext')) && !(await vis('#watch')), 'results show when the match ends'); await page.keyboard.press('Escape'); ok(!(await vis('#pause')), 'no pause on top of the results');
+  await page.click('#again'); await lose(); await page.keyboard.press('p'); ok(await vis('#pause'), 'pause while watching'); await page.click('#resume'); ok(!(await vis('#pause')) && !(await vis('#end')), 'back to watching works'); await kill('rest'); await run(1); await page.keyboard.press('p'); await page.waitForTimeout(2300); ok(await vis('#end') && !(await vis('#pause')), 'results also come when paused at the end'); await page.click('#again'); ok(await page.evaluate(() => BW.mode) === 'count', 'again works');
+};

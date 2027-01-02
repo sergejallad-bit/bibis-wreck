@@ -1,0 +1,14 @@
+{
+  "name": "bibis-wreck",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "robots": "node tests/robots.mjs 100",
+    "handling": "node tests/handling.mjs",
+    "play": "node tests/shot.mjs tests/play.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.0.0",
+    "three": "0.180.0"
+  }
+}

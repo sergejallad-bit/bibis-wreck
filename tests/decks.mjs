@@ -1,0 +1,7 @@
+// Can every bridge, ramp and underpass be driven from end to end? node tests/decks.mjs
+import { createMatch, DT } from '../public/src/sim/match.js'; import { WORLD as W } from '../public/src/sim/world.js'; import { hyp, wrap, clamp } from '../public/src/sim/util.js';
+let bad = 0; for (const car of ['taxi', 'bus']) for (const d of W.decks) for (const way of [1, -1]) { const n = d.count, kinds = way > 0 ? [d.a, d.b] : [d.b, d.a]; if (kinds[0] === 'c') continue;
+  const m = createMatch({ seed: 3, players: [{ car, human: true }, { car: 'taxi', human: true }] }), c = m.cars[0], b = c.b, at = k => (way > 0 ? k : n - 1 - k), i0 = at(3), h = Math.atan2(d.U[i0][1], d.U[i0][0]) + (way > 0 ? 0 : Math.PI); Object.assign(b, { x: d.X[i0], z: d.Z[i0], g: d.Y[i0], y: 0, h, vx: 0, vz: 0 }); m.parked.length = 0; m.cars[1].b.x = 0; m.cars[1].b.z = 160; let k = 3, t = 0, off = 0;
+  const end = n - (kinds[1] === 'c' ? 12 : 3); while (k < end && t < 110) { while (k < n - 1 && hyp(d.X[at(k)] - b.x, d.Z[at(k)] - b.z) < 9) k++; const e = wrap(Math.atan2(d.Z[at(k)] - b.z, d.X[at(k)] - b.x) - b.h), v = hyp(b.vx, b.vz); m.step({ c0: { throttle: v > 17 ? 0 : 1, steer: clamp(e * 2.2, -1, 1), hand: 0 } }); t += DT; const Y = d.Y[at(Math.max(0, k - 5))]; if (Math.abs(b.g - Y) > 3) off++; }
+  const good = k >= end && off < 20; if (!good) { bad++; console.log('FAIL', car, d.id, d.n, way, 'reached', k, 'of', n, 'off level', off, b.x.toFixed(0), b.z.toFixed(0), b.g.toFixed(1)); } }
+console.log(bad ? bad + ' failed' : 'all bridges can be driven'); if (bad) process.exitCode = 1;
