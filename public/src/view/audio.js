@@ -1,12 +1,17 @@
 // All sound is made live from oscillators and noise. Nothing is recorded.
-let ctx, out, noise, wet; const engines = new Map(); let muted = false;
+let ctx, out, noise, wet; const engines = new Map(); let muted = false, hushed = false;
+const level = () => (muted || hushed ? 0 : .75); // the one place that decides how loud everything is: M, and the pause
+/** Somebody starts something: whatever was paused before, it can be heard. */
 export function startAudio() {
-  if (ctx) { ctx.resume(); return; } const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; ctx = new AC(); const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 5; out = ctx.createGain(); out.gain.value = muted ? 0 : .75; out.connect(comp).connect(ctx.destination);
+  quiet(false); if (ctx) { ctx.resume(); return; } const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; ctx = new AC(); const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 5; out = ctx.createGain(); out.gain.value = level(); out.connect(comp).connect(ctx.destination);
   noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   wet = ctx.createConvolver(); const ir = ctx.createBuffer(2, ctx.sampleRate * .9, ctx.sampleRate); for (let c = 0; c < 2; c++) { const q = ir.getChannelData(c); for (let i = 0; i < q.length; i++) q[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / q.length, 3.2); } wet.buffer = ir; const wg = ctx.createGain(); wg.gain.value = .22; wet.connect(wg).connect(out); // stone streets echo
 }
-export function toggleMute() { muted = !muted; if (out) out.gain.value = muted ? 0 : .75; return muted; }
-export function quiet(q) { if (out && !muted) out.gain.setTargetAtTime(q ? 0 : .75, ctx.currentTime, .05); }
+export function toggleMute() { muted = !muted; loud(); return muted; }
+export function quiet(q) { hushed = q; loud(); }
+function loud() { if (out) out.gain.setTargetAtTime(level(), ctx.currentTime, .05); }
+// A call, or another app on the phone, can put the sound to sleep: the next touch or key wakes it.
+for (const e of ['pointerup', 'keydown']) addEventListener(e, () => { if (ctx && ctx.state !== 'running') ctx.resume(); });
 const VOICE = { taxi: [40, .7, 620, 'sawtooth'], fancy: [58, 1.5, 1500, 'sawtooth'], suv: [54, .8, 760, 'triangle'], micra: [62, .85, 820, 'triangle'], batta: [44, 1.15, 980, 'sawtooth'], van: [34, .75, 560, 'square'], hummer: [27, .6, 460, 'sawtooth'], bus: [24, .55, 380, 'square'], tow: [28, .62, 430, 'sawtooth'], truck: [26, .58, 420, 'sawtooth'], scooter: [88, 1.25, 1250, 'square'] };
 export function engine(id, car, rev, load, vol, pan) {
   if (!ctx) return; let e = engines.get(id); const [f0, k, cut, type] = VOICE[car];
